@@ -3,48 +3,33 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules;
 use Illuminate\View\View;
 
+/**
+ * Registro publico DESHABILITADO por diseno (ver routes/auth.php).
+ *
+ * AXVOS Inventory es un sistema interno. Los usuarios se crean exclusivamente
+ * desde el panel admin a traves de UserController, que:
+ *   - valida con FormRequest (StoreUserRequest)
+ *   - asigna rol + guard + sucursal
+ *   - verifica pivot model_has_roles dentro de transaccion
+ *   - limpia cache de permisos Spatie
+ *
+ * Este controller se deja como defensa en profundidad: si alguien reactiva
+ * las rutas de Breeze sin implementar el flujo de asignacion de rol, las
+ * llamadas fallan de forma ruidosa en lugar de crear cuentas huerfanas.
+ */
 class RegisteredUserController extends Controller
 {
-    /**
-     * Display the registration view.
-     */
     public function create(): View
     {
-        return view('auth.register');
+        abort(404, 'Registro publico no disponible. Contacta al administrador.');
     }
 
-    /**
-     * Handle an incoming registration request.
-     *
-     * @throws \Illuminate\Validation\ValidationException
-     */
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
-        ]);
-
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-        ]);
-
-        event(new Registered($user));
-
-        Auth::login($user);
-
-        return redirect(route('dashboard', absolute: false));
+        abort(403, 'Registro publico no disponible. Los usuarios se crean desde el panel admin.');
     }
 }

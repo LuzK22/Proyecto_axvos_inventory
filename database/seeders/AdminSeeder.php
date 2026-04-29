@@ -2,56 +2,86 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 class AdminSeeder extends Seeder
 {
+    /**
+     * Crea (o asegura) el usuario administrador inicial.
+     *
+     * Idempotente: si el admin ya existe, NO se pisan password, 2FA ni datos
+     * existentes. Solo garantiza que el rol "Admin" este asignado.
+     *
+     * Credenciales via .env (ADMIN_*). Nunca hardcodear en produccion.
+     */
     public function run(): void
     {
-
-            // Crear rol Admin
-        $adminRole = Role::firstOrCreate(['name' => 'Admin']);
-
-             //  Crear o recuperar el usuario admin
-        $admin = User::updateOrCreate(
-              ['username' => 'admin'], // Busca por username
-              [
-                'name' => 'Administrador',
-                'email' => 'admin@inventario.com',
-                'password' => bcrypt('admin123'), // Contraseña
-                'email_verified_at' => now(),
-            ]
+        // 1. El rol debe existir con el mismo guard que usa la autenticacion (web).
+        $adminRole = Role::firstOrCreate(
+            ['name' => 'Admin', 'guard_name' => 'web']
         );
-        
-        // 3. Asignar rol Admin
-        $admin->assignRole($adminRole);
-        
-        // 4. Mensaje simple
-        $this->command->info('✅ Admin creado:');
-        $this->command->info('   Usuario: admin');
-        $this->command->info('   Contraseña: admin123');
-    }
-}
 
+        // 2. Leer credenciales de entorno. Fallback solo para entornos locales.
+        $username = env('ADMIN_USERNAME', 'admin');
+        $email    = env('ADMIN_EMAIL', 'admin@axvos.local');
+        $name     = env('ADMIN_NAME', 'Administrador');
+        $password = env('ADMIN_PASSWORD');
 
-/*
-        // Crear usuario administrador
+        if (empty($password)) {
+            if (app()->isProduction()) {
+                throw new \RuntimeException(
+                    'ADMIN_PASSWORD no definido en .env. Definelo antes de seedear en produccion.'
+                );
+            }
+            $password = 'Axvos.Local.2026!'; // solo dev/local
+        }
+
+        // 3. firstOrCreate evita pisar password/2FA de un admin ya configurado.
         $admin = User::firstOrCreate(
-            ['username' => 'admin'], // evita duplicados
+            ['username' => $username],
             [
-                'name' => 'Administrador',
-                'email' => 'admin@empresa.com', // opcional
-                'password' => Hash::make('admin123'),
+                'name'                => $name,
+                'email'               => $email,
+                'password'            => Hash::make($password),
+                'email_verified_at'   => now(),
+                'password_changed_at' => now(),
             ]
         );
 
-      // Asignar rol Admin
-        $role = Role::firstOrCreate(['name' => 'Admin']);
-        $admin->assignRole($role);
+        // 4. Asignar rol Admin (idempotente: Spatie no duplica).
+        $admin->assignRole($adminRole);
+
+        // 5. Limpiar cache de Spatie (si existia un estado viejo en cache).
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        // 6. Verificar que el pivot se escribio realmente. Si algo fallo silenciosamente,
+        //    este check lo detecta y detiene el seed con un error claro.
+        $admin->refresh();
+        $pivotExists = DB::table('model_has_roles')
+            ->where('role_id', $adminRole->id)
+            ->where('model_id', $admin->id)
+            ->where('model_type', $admin->getMorphClass())
+            ->exists();
+
+        if (!$pivotExists || !$admin->hasRole('Admin')) {
+            throw new \RuntimeException(
+                "Fallo al asignar rol Admin al usuario '{$username}'. " .
+                'Verifica guards (config/permission.php) y que PermissionsSeeder/RolesSeeder hayan corrido antes.'
+            );
+        }
+
+        $this->command->info('Admin asegurado:');
+        $this->command->info("   Usuario: {$username}");
+        $this->command->info("   Email:   {$email}");
+        if ($admin->wasRecentlyCreated) {
+            $this->command->warn('   (Usuario CREADO con password desde ADMIN_PASSWORD. Cambiala tras el primer login.)');
+        } else {
+            $this->command->info('   (Usuario ya existia. Password NO fue modificada.)');
+        }
     }
 }
-*/

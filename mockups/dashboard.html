@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AXVOS Inventory - Dashboard Premium</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Colores Corporativos Premium */
+            --bg-base: #0a0f1c; /* Fondo oscuro principal */
+            --bg-panel: rgba(15, 23, 42, 0.65); /* Paneles glassmorphism */
+            --bg-panel-hover: rgba(15, 23, 42, 0.85);
+            --border-light: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(15, 118, 110, 0.3); /* Teal glow */
+            
+            --color-primary: #1e3a8a; /* Azul */
+            --color-primary-light: #3b82f6;
+            --color-secondary: #0f766e; /* Teal */
+            --color-secondary-light: #2dd4bf;
+            --color-accent: #7c3aed; /* Purple */
+            --color-accent-light: #a78bfa;
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-dark: #cbd5e1;
+
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+
+            --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --shadow-glow: 0 0 20px rgba(15, 118, 110, 0.15);
+            --blur-strength: 20px;
+            
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            
+            --sidebar-width: 260px;
+            --sidebar-collapsed: 80px;
+            --topbar-height: 70px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            overflow-x: hidden;
+            /* Mesh gradient sutil de fondo */
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(30, 58, 138, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 85% 30%, rgba(124, 58, 237, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 50% 80%, rgba(15, 118, 110, 0.1) 0%, transparent 50%);
+            background-attachment: fixed;
+        }
+
+        /* Glassmorphism utility */
+        .glass {
+            background: var(--bg-panel);
+            backdrop-filter: blur(var(--blur-strength));
+            -webkit-backdrop-filter: blur(var(--blur-strength));
+            border: 1px solid var(--border-light);
+            box-shadow: var(--shadow-glass);
+            border-radius: 16px;
+        }
+
+        /* Animaciones */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(45, 212, 191, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); }
+        }
+
+        @keyframes logoRotate {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.1); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+
+        .animate-fade-in-up {
+            animation: fadeInUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            opacity: 0;
+        }
+        
+        /* Retrasos en animación para cascada */
+        .delay-1 { animation-delay: 0.1s; }
+        .delay-2 { animation-delay: 0.2s; }
+        .delay-3 { animation-delay: 0.3s; }
+        .delay-4 { animation-delay: 0.4s; }
+        .delay-5 { animation-delay: 0.5s; }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            transition: var(--transition-smooth);
+            border-right: 1px solid var(--border-light);
+            background: rgba(10, 15, 28, 0.8);
+            backdrop-filter: blur(25px);
+        }
+
+        .sidebar.collapsed {
+            width: var(--sidebar-collapsed);
+        }
+
+        .sidebar-header {
+            height: var(--topbar-height);
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: var(--text-main);
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--color-secondary-light), var(--color-primary-light));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 0 15px rgba(45, 212, 191, 0.3);
+            transition: var(--transition-smooth);
+        }
+
+        .logo-container:hover .logo-icon {
+            animation: logoRotate 2s linear infinite;
+        }
+
+        .logo-text {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            background: linear-gradient(to right, #fff, var(--text-muted));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            white-space: nowrap;
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            padding: 24px 12px;
+            overflow-y: auto;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 16px;
+            color: var(--text-muted);
+            text-decoration: none;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            transition: var(--transition-smooth);
+            position: relative;
+        }
+
+        .nav-item i {
+            font-size: 1.1rem;
+            width: 24px;
+            text-align: center;
+            transition: var(--transition-smooth);
+        }
+
+        .nav-item:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-item.active {
+            color: var(--color-secondary-light);
+            background: linear-gradient(90deg, rgba(15, 118, 110, 0.15), transparent);
+        }
+
+        .nav-item.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            height: 60%;
+            width: 4px;
+            background: var(--color-secondary-light);
+            border-radius: 0 4px 4px 0;
+            box-shadow: 0 0 10px var(--color-secondary-light);
+        }
+
+        .sidebar-footer {
+            padding: 24px;
+            border-top: 1px solid var(--border-light);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, var(--color-accent), var(--color-primary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            border: 2px solid var(--border-light);
+        }
+
+        .user-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .user-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .user-role {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* --- MAIN CONTENT --- */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* --- TOPBAR --- */
+        .topbar {
+            height: var(--topbar-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 32px;
+            position: sticky;
+            top: 0;
+            z-index: 90;
+            background: rgba(10, 15, 28, 0.5);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .search-bar {
+            position: relative;
+            width: 400px;
+        }
+
+        .search-bar i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+        }
+
+        .search-bar input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-light);
+            border-radius: 20px;
+            padding: 10px 16px 10px 48px;
+            color: var(--text-main);
+            font-size: 0.875rem;
+            transition: var(--transition-smooth);
+        }
+
+        .search-bar input:focus {
+            outline: none;
+            border-color: var(--color-secondary);
+            box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .action-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.25rem;
+            cursor: pointer;
+            position: relative;
+            transition: var(--transition-smooth);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .action-btn:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .badge {
+            position: absolute;
+            top: 6px;
+            right: 8px;
+            width: 8px;
+            height: 8px;
+            background-color: var(--danger);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--danger);
+            animation: pulseGlow 2s infinite;
+        }
+
+        /* --- DASHBOARD GRID --- */
+        .dashboard-container {
+            padding: 32px;
+            flex: 1;
+            display: grid;
+            gap: 24px;
+            grid-template-columns: 1fr 340px;
+            grid-template-rows: auto 1fr;
+        }
+
+        .dashboard-header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 8px;
+        }
+
+        .page-title h1 {
+            font-size: 1.875rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .page-title p {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .date-filter {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-light);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        /* --- KPI CARDS --- */
+        .kpi-grid {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+        }
+
+        .kpi-card {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4), var(--shadow-glow);
+            border-color: rgba(45, 212, 191, 0.4);
+        }
+        
+        /* Efecto de brillo de borde al pasar mouse */
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.1), transparent);
+            transform: skewX(-20deg);
+            transition: 0.5s;
+        }
+        .kpi-card:hover::before {
+            left: 150%;
+        }
+
+        .kpi-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .kpi-icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .kpi-icon-1 { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .kpi-icon-2 { background: linear-gradient(135deg, #10b981, #047857); }
+        .kpi-icon-3 { background: linear-gradient(135deg, #f59e0b, #b45309); }
+        .kpi-icon-4 { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+
+        .kpi-trend {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .trend-up { color: var(--success); }
+        .trend-down { color: var(--danger); }
+
+        .kpi-body h3 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 4px;
+            letter-spacing: -1px;
+        }
+
+        .kpi-body p {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        /* --- MAIN SECTION (Charts & Activity) --- */
+        .charts-section {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .chart-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .panel-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title i {
+            color: var(--color-secondary-light);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* --- ACTIVITY FEED --- */
+        .activity-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .activity-item {
+            display: flex;
+            gap: 16px;
+            padding: 12px;
+            border-radius: 12px;
+            transition: var(--transition-smooth);
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid transparent;
+        }
+
+        .activity-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--border-light);
+            transform: translateX(4px);
+        }
+
+        .activity-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+        
+        .icon-assign { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+        .icon-maintenance { background: rgba(245, 158, 11, 0.1); color: var(--warning); }
+        .icon-new { background: rgba(59, 130, 246, 0.1); color: var(--info); }
+        .icon-alert { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+
+        .activity-content {
+            flex: 1;
+        }
+
+        .activity-text {
+            font-size: 0.875rem;
+            line-height: 1.4;
+        }
+
+        .activity-text strong {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .activity-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* --- RIGHT SIDEBAR --- */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .widget-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .widget-item {
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            border-left: 3px solid transparent;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: var(--transition-smooth);
+        }
+
+        .widget-item:hover {
+            background: rgba(255,255,255,0.06);
+        }
+
+        .widget-item.urgent { border-left-color: var(--danger); }
+        .widget-item.warning { border-left-color: var(--warning); }
+        .widget-item.normal { border-left-color: var(--info); }
+
+        .widget-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .widget-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .widget-badge {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            font-weight: 600;
+        }
+
+        .progress-bar-bg {
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+        }
+
+        .widget-meta {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Footer */
+        footer {
+            padding: 24px 32px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            border-top: 1px solid var(--border-light);
+            margin-top: auto;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar glass">
+        <div class="sidebar-header">
+            <a href="#" class="logo-container">
+                <div class="logo-icon">X</div>
+                <div class="logo-text">AXVOS</div>
+            </a>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item active">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="activos.html" class="nav-item">
+                <i class="fa-solid fa-laptop-code"></i>
+                <span>Activos TI</span>
+            </a>
+            <a href="#" class="nav-item">
+                <i class="fa-solid fa-users"></i>
+                <span>Colaboradores</span>
+            </a>
+            <a href="#" class="nav-item">
+                <i class="fa-solid fa-file-contract"></i>
+                <span>Asignaciones</span>
+            </a>
+            <a href="#" class="nav-item">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+                <span>Mantenimiento</span>
+            </a>
+            <a href="#" class="nav-item">
+                <i class="fa-solid fa-file-invoice"></i>
+                <span>Reportes</span>
+            </a>
+            <a href="#" class="nav-item" style="margin-top: 24px;">
+                <i class="fa-solid fa-gear"></i>
+                <span>Configuración</span>
+            </a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-avatar">AM</div>
+            <div class="user-info">
+                <span class="user-name">Andrés Mendoza</span>
+                <span class="user-role">Admin TI</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="search-bar">
+                <i class="fa-solid fa-search"></i>
+                <input type="text" placeholder="Buscar activos por serie, modelo o usuario...">
+            </div>
+            <div class="topbar-actions">
+                <button class="action-btn">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+                <button class="action-btn">
+                    <i class="fa-regular fa-bell"></i>
+                    <span class="badge"></span>
+                </button>
+                <button class="action-btn" style="width: auto; padding: 0 8px; border-radius: 20px;">
+                    <img src="https://ui-avatars.com/api/?name=Andres+Mendoza&background=7c3aed&color=fff" alt="User" style="width: 32px; height: 32px; border-radius: 50%;">
+                    <i class="fa-solid fa-chevron-down" style="font-size: 0.8rem; margin-left: 8px;"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- DASHBOARD CONTAINER -->
+        <div class="dashboard-container">
+            
+            <div class="dashboard-header animate-fade-in-up">
+                <div class="page-title">
+                    <h1>Visión General</h1>
+                    <p>Monitoreo en tiempo real del inventario tecnológico.</p>
+                </div>
+                <div class="date-filter">
+                    <i class="fa-regular fa-calendar"></i>
+                    <span>Últimos 30 días</span>
+                    <i class="fa-solid fa-chevron-down" style="font-size: 0.7rem; margin-left: 8px;"></i>
+                </div>
+            </div>
+
+            <!-- KPI CARDS -->
+            <div class="kpi-grid">
+                <div class="kpi-card glass animate-fade-in-up delay-1">
+                    <div class="kpi-header">
+                        <div class="kpi-icon-wrapper kpi-icon-1"><i class="fa-solid fa-laptop"></i></div>
+                        <div class="kpi-trend trend-up"><i class="fa-solid fa-arrow-trend-up"></i> 12%</div>
+                    </div>
+                    <div class="kpi-body">
+                        <h3>1,248</h3>
+                        <p>Total Activos TI</p>
+                    </div>
+                </div>
+
+                <div class="kpi-card glass animate-fade-in-up delay-2">
+                    <div class="kpi-header">
+                        <div class="kpi-icon-wrapper kpi-icon-2"><i class="fa-solid fa-user-check"></i></div>
+                        <div class="kpi-trend trend-up"><i class="fa-solid fa-arrow-trend-up"></i> 5%</div>
+                    </div>
+                    <div class="kpi-body">
+                        <h3>986</h3>
+                        <p>Asignados (79%)</p>
+                    </div>
+                </div>
+
+                <div class="kpi-card glass animate-fade-in-up delay-3">
+                    <div class="kpi-header">
+                        <div class="kpi-icon-wrapper kpi-icon-3"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                        <div class="kpi-trend trend-down"><i class="fa-solid fa-arrow-trend-down"></i> 2%</div>
+                    </div>
+                    <div class="kpi-body">
+                        <h3>42</h3>
+                        <p>En Mantenimiento</p>
+                    </div>
+                </div>
+
+                <div class="kpi-card glass animate-fade-in-up delay-4">
+                    <div class="kpi-header">
+                        <div class="kpi-icon-wrapper kpi-icon-4"><i class="fa-solid fa-box-open"></i></div>
+                        <div class="kpi-trend trend-up"><i class="fa-solid fa-arrow-trend-up"></i> 18%</div>
+                    </div>
+                    <div class="kpi-body">
+                        <h3>220</h3>
+                        <p>Disponibles (Stock)</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHARTS SECTION -->
+            <div class="charts-section animate-fade-in-up delay-5">
+                <div class="chart-row">
+                    <!-- Bar Chart -->
+                    <div class="glass" style="padding: 24px;">
+                        <div class="panel-header">
+                            <h2 class="panel-title"><i class="fa-solid fa-chart-column"></i> Distribución por Categoría</h2>
+                            <button class="action-btn"><i class="fa-solid fa-ellipsis"></i></button>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </div>
+                    <!-- Doughnut Chart -->
+                    <div class="glass" style="padding: 24px;">
+                        <div class="panel-header">
+                            <h2 class="panel-title"><i class="fa-solid fa-chart-pie"></i> Estado del Inventario</h2>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="doughnutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ACTIVITY FEED -->
+                <div class="glass" style="padding: 24px;">
+                    <div class="panel-header">
+                        <h2 class="panel-title"><i class="fa-solid fa-bolt"></i> Actividad Reciente</h2>
+                        <a href="#" style="color: var(--color-secondary-light); text-decoration: none; font-size: 0.875rem;">Ver todo</a>
+                    </div>
+                    <div class="activity-feed">
+                        <div class="activity-item">
+                            <div class="activity-icon icon-assign"><i class="fa-solid fa-right-to-bracket"></i></div>
+                            <div class="activity-content">
+                                <p class="activity-text"><strong>Carlos Ramírez</strong> recibió asignación de <strong>MacBook Pro M2 (LPT-042)</strong></p>
+                                <p class="activity-time">Hace 15 minutos • Sede Bogotá</p>
+                            </div>
+                        </div>
+                        <div class="activity-item">
+                            <div class="activity-icon icon-new"><i class="fa-solid fa-plus"></i></div>
+                            <div class="activity-content">
+                                <p class="activity-text"><strong>Andrés Mendoza</strong> registró 5 nuevos monitores <strong>LG UltraWide 34"</strong></p>
+                                <p class="activity-time">Hace 2 horas • Lote #4521</p>
+                            </div>
+                        </div>
+                        <div class="activity-item">
+                            <div class="activity-icon icon-maintenance"><i class="fa-solid fa-wrench"></i></div>
+                            <div class="activity-content">
+                                <p class="activity-text"><strong>Dell Latitude 7420 (LPT-185)</strong> enviado a mantenimiento preventivo</p>
+                                <p class="activity-time">Ayer a las 14:30 • Reportado por Laura Gómez</p>
+                            </div>
+                        </div>
+                        <div class="activity-item">
+                            <div class="activity-icon icon-alert"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                            <div class="activity-content">
+                                <p class="activity-text">Alerta de garantía próxima a vencer: <strong>Servidor HP ProLiant DL380</strong></p>
+                                <p class="activity-time">Ayer a las 09:15 • Vence en 5 días</p>
+                            </div>
+                        </div>
+                        <div class="activity-item">
+                            <div class="activity-icon icon-assign"><i class="fa-solid fa-right-from-bracket"></i></div>
+                            <div class="activity-content">
+                                <p class="activity-text"><strong>Sofía Vargas</strong> devolvió <strong>iPhone 13 (MOV-089)</strong></p>
+                                <p class="activity-time">Hace 2 días • Fin de contrato</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL -->
+            <div class="right-panel animate-fade-in-up delay-5">
+                
+                <!-- Garantías -->
+                <div class="glass" style="padding: 24px;">
+                    <div class="panel-header" style="margin-bottom: 16px;">
+                        <h2 class="panel-title" style="font-size: 1rem;"><i class="fa-solid fa-shield-halved"></i> Garantías por Vencer</h2>
+                    </div>
+                    <div class="widget-list">
+                        <div class="widget-item urgent">
+                            <div class="widget-header">
+                                <span class="widget-title">Lote HP ProBook (12)</span>
+                                <span class="widget-badge">5 días</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" style="width: 90%; background: var(--danger);"></div>
+                            </div>
+                            <div class="widget-meta">
+                                <span>Proveedor: Compumax</span>
+                                <span>28 Abr 2026</span>
+                            </div>
+                        </div>
+                        <div class="widget-item warning">
+                            <div class="widget-header">
+                                <span class="widget-title">Servidor Dell R740</span>
+                                <span class="widget-badge" style="background: rgba(245, 158, 11, 0.2); color: #fcd34d;">14 días</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" style="width: 75%; background: var(--warning);"></div>
+                            </div>
+                            <div class="widget-meta">
+                                <span>Proveedor: Dell Direct</span>
+                                <span>07 May 2026</span>
+                            </div>
+                        </div>
+                        <div class="widget-item normal">
+                            <div class="widget-header">
+                                <span class="widget-title">Monitores LG 27" (50)</span>
+                                <span class="badge-normal" style="font-size: 0.7rem; color: var(--info);">32 días</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" style="width: 40%; background: var(--info);"></div>
+                            </div>
+                            <div class="widget-meta">
+                                <span>Proveedor: Alkosto Corp</span>
+                                <span>25 May 2026</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Préstamos -->
+                <div class="glass" style="padding: 24px;">
+                    <div class="panel-header" style="margin-bottom: 16px;">
+                        <h2 class="panel-title" style="font-size: 1rem;"><i class="fa-solid fa-hand-holding-hand"></i> Préstamos Temporales</h2>
+                    </div>
+                    <div class="widget-list">
+                        <div class="widget-item urgent">
+                            <div class="widget-header">
+                                <span class="widget-title">Proyector Epson WXGA</span>
+                            </div>
+                            <div class="widget-meta" style="margin-top: 4px;">
+                                <span style="color: white;"><i class="fa-regular fa-user"></i> Diana López</span>
+                                <span style="color: var(--danger);">¡Venció ayer!</span>
+                            </div>
+                        </div>
+                        <div class="widget-item warning">
+                            <div class="widget-header">
+                                <span class="widget-title">MacBook Air M1 (Demo)</span>
+                            </div>
+                            <div class="widget-meta" style="margin-top: 4px;">
+                                <span style="color: white;"><i class="fa-regular fa-user"></i> Equipo Comercial</span>
+                                <span style="color: var(--warning);">Vence hoy 17:00</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button style="width: 100%; padding: 10px; margin-top: 16px; background: transparent; border: 1px dashed var(--border-light); color: var(--text-main); border-radius: 8px; cursor: pointer; transition: var(--transition-smooth);">
+                        + Nuevo Préstamo
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+
+        <footer>
+            AXVOS Inventory v2.0 Premium © 2026. Diseñado con altos estándares.
+        </footer>
+    </main>
+
+    <!-- Chart.js Config -->
+    <script>
+        // Tema global de Chart.js
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        // Bar Chart (Categorías)
+        const ctxBar = document.getElementById('barChart').getContext('2d');
+        
+        // Crear gradiente para barras
+        const barGradient = ctxBar.createLinearGradient(0, 0, 0, 300);
+        barGradient.addColorStop(0, 'rgba(45, 212, 191, 0.8)');
+        barGradient.addColorStop(1, 'rgba(30, 58, 138, 0.4)');
+
+        new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: ['Laptops', 'Monitores', 'Móviles', 'Periféricos', 'Impresoras', 'Servidores', 'Redes'],
+                datasets: [{
+                    label: 'Cantidad de Activos',
+                    data: [450, 380, 125, 210, 35, 12, 36],
+                    backgroundColor: barGradient,
+                    borderColor: '#2dd4bf',
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    barPercentage: 0.6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        titleColor: '#fff',
+                        bodyColor: '#cbd5e1',
+                        borderColor: 'rgba(255,255,255,0.1)',
+                        borderWidth: 1,
+                        padding: 12,
+                        displayColors: false,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(255, 255, 255, 0.05)', drawBorder: false }
+                    },
+                    x: {
+                        grid: { display: false, drawBorder: false }
+                    }
+                },
+                animation: { duration: 2000, easing: 'easeOutQuart' }
+            }
+        });
+
+        // Doughnut Chart (Estados)
+        const ctxDoughnut = document.getElementById('doughnutChart').getContext('2d');
+        new Chart(ctxDoughnut, {
+            type: 'doughnut',
+            data: {
+                labels: ['Asignado', 'Disponible', 'Mantenimiento', 'Préstamo', 'Baja'],
+                datasets: [{
+                    data: [79, 15, 3, 2, 1],
+                    backgroundColor: [
+                        '#10b981', // Verde success
+                        '#3b82f6', // Azul info
+                        '#f59e0b', // Amarillo warning
+                        '#8b5cf6', // Morado accent
+                        '#ef4444'  // Rojo danger
+                    ],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '75%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { padding: 20, usePointStyle: true, pointStyle: 'circle' }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        padding: 12,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: function(context) { return ' ' + context.label + ': ' + context.parsed + '%'; }
+                        }
+                    }
+                },
+                animation: { animateScale: true, animateRotate: true, duration: 2000 }
+            }
+        });
+    </script>
+</body>
+</html>

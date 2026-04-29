@@ -54,7 +54,7 @@ class RolesSeeder extends Seeder
             'tech.assets.disposal.view', 'tech.assets.disposal.request',
             'tech.history.view', 'tech.reports.view',
             'users.manage', 'branches.manage', 'categories.manage',
-            'statuses.manage', 'admin.settings',
+            'statuses.manage', 'providers.manage', 'admin.settings',
         ]);
 
         // ── Gestor_Activos ─────────────────────────────────────────────────────
@@ -66,7 +66,7 @@ class RolesSeeder extends Seeder
             'assets.disposal.view', 'assets.disposal.request',
             'assets.reports.view', 'assets.history.view',
             'users.manage', 'branches.manage', 'categories.manage',
-            'statuses.manage', 'admin.settings',
+            'statuses.manage', 'providers.manage', 'admin.settings',
         ]);
 
         // ── Gestor_General ─────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ class RolesSeeder extends Seeder
             'assets.disposal.view', 'assets.disposal.request',
             'assets.reports.view', 'assets.history.view',
             'users.manage', 'branches.manage', 'categories.manage',
-            'statuses.manage', 'admin.settings',
+            'statuses.manage', 'providers.manage', 'admin.settings',
         ]);
 
         // ── Aprobador ──────────────────────────────────────────────────────────

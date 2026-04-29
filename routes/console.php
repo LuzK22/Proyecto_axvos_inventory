@@ -20,3 +20,7 @@ Schedule::command('backup:run --only-db')
 Schedule::command('backup:clean')
     ->dailyAt('02:30')
     ->appendOutputTo(storage_path('logs/backup.log'));
+
+Schedule::command('notifications:check-loans')
+    ->dailyAt('07:00')
+    ->appendOutputTo(storage_path('logs/notifications.log'));

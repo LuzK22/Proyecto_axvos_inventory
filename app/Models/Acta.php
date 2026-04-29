@@ -223,12 +223,30 @@ class Acta extends Model
         };
         $prefix  = self::typePrefix($type);
         $pattern = "ACT-{$catPrefix}-{$prefix}-{$year}-%";
-        $lastSeq = self::whereYear('created_at', $year)
-                       ->where('acta_number', 'like', $pattern)
-                       ->lockForUpdate()
-                       ->max(\Illuminate\Support\Facades\DB::raw(
-                           'CAST(SUBSTRING_INDEX(acta_number, \'-\', -1) AS UNSIGNED)'
-                       ));
+        $numbers = self::whereYear('created_at', $year)
+            ->where('acta_number', 'like', $pattern)
+            ->lockForUpdate()
+            ->pluck('acta_number');
+
+        $lastSeq = $numbers
+            ->map(function ($number) use ($catPrefix, $prefix, $year) {
+                if (!is_string($number)) {
+                    return null;
+                }
+
+                $regex = '/^ACT-' . preg_quote($catPrefix, '/') . '-'
+                    . preg_quote($prefix, '/') . '-'
+                    . preg_quote((string) $year, '/') . '-(\d+)$/';
+
+                if (!preg_match($regex, $number, $matches)) {
+                    return null;
+                }
+
+                return (int) $matches[1];
+            })
+            ->filter(fn($seq) => $seq !== null)
+            ->max();
+
         $seq = str_pad(($lastSeq ?? 0) + 1, 4, '0', STR_PAD_LEFT);
         return "ACT-{$catPrefix}-{$prefix}-{$year}-{$seq}";
     }

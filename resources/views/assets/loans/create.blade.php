@@ -149,7 +149,7 @@
             </div>
         </div>
 
-        <button type="submit" class="btn btn-block" style="background:#7c3aed;color:#fff;">
+        <button type="submit" class="btn btn-primary btn-block">
             <i class="fas fa-check mr-1"></i> Registrar Préstamo
         </button>
 

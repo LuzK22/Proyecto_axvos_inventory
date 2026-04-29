@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\AssetType;
 use App\Models\Branch;
 use App\Models\DeletionRequest;
+use App\Models\Provider;
 use App\Models\Status;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -44,6 +45,7 @@ class Asset extends Model
         'purchase_value',
         'purchase_date',
         'provider_name',      // solo aplica si es LEASING o ALQUILADO
+        'provider_id',
         'status_id',
         'branch_id',
         'observations',
@@ -57,12 +59,15 @@ class Asset extends Model
         'account_code',            // Código PUC Colombia (ej. 1524050501)
     ];
 
-    protected $casts = [
-        'purchase_date'           => 'date',
-        'purchase_value'          => 'decimal:2',
-        'residual_value'          => 'decimal:2',
-        'depreciation_start_date' => 'date',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'purchase_date'           => 'date',
+            'purchase_value'          => 'decimal:2',
+            'residual_value'          => 'decimal:2',
+            'depreciation_start_date' => 'date',
+        ];
+    }
 
     // ─── Relaciones ────────────────────────────────────────
 
@@ -79,6 +84,11 @@ class Asset extends Model
     public function status()
     {
         return $this->belongsTo(Status::class);
+    }
+
+    public function provider()
+    {
+        return $this->belongsTo(Provider::class);
     }
 
     // Todos los registros de asignación (histórico completo)

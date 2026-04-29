@@ -27,7 +27,7 @@ class TwoFactorController extends Controller
 
         // Si ya tiene 2FA confirmado: redirigir al lugar correcto
         if ($user->hasTwoFactorEnabled()) {
-            return session('2fa_verified')
+            return session('2fa_verified_for') === auth()->id()
                 ? redirect()->route('dashboard')->with('info', 'Tu 2FA ya está activo.')
                 : redirect()->route('2fa.verify');
         }
@@ -98,7 +98,7 @@ class TwoFactorController extends Controller
             'two_factor_recovery_codes' => json_encode($recoveryCodes),
         ]);
 
-        session(['2fa_verified' => true]);
+        session(['2fa_verified_for' => auth()->id()]);
 
         activity()->causedBy($user)->performedOn($user)->log('2FA activado');
 
@@ -115,7 +115,7 @@ class TwoFactorController extends Controller
      */
     public function verify()
     {
-        if (session('2fa_verified')) {
+        if (session('2fa_verified_for') === auth()->id()) {
             return redirect()->route('dashboard');
         }
 
@@ -142,7 +142,7 @@ class TwoFactorController extends Controller
         // ── Intentar con código TOTP (6 dígitos numéricos) ─────────────────
         if (ctype_digit($code) && strlen($code) === 6) {
             if ($secret && $this->google2fa->verifyKey($secret, $code)) {
-                session(['2fa_verified' => true]);
+                session(['2fa_verified_for' => auth()->id()]);
                 return redirect()->intended(route('dashboard'));
             }
             return back()->withErrors(['code' => 'Código incorrecto o expirado.']);
@@ -160,7 +160,7 @@ class TwoFactorController extends Controller
             activity()->causedBy($user)->performedOn($user)
                 ->log('2FA verificado con código de recuperación');
 
-            session(['2fa_verified' => true]);
+            session(['2fa_verified_for' => auth()->id()]);
             return redirect()->intended(route('dashboard'))
                 ->with('warning', 'Ingresaste con un código de recuperación. Te quedan ' . count($recoveryCodes) . ' código(s). Genera nuevos en el Centro de Seguridad.');
         }
@@ -196,7 +196,7 @@ class TwoFactorController extends Controller
             'two_factor_confirmed_at'   => null,
         ]);
 
-        session()->forget('2fa_verified');
+        session()->forget('2fa_verified_for');
 
         activity()->causedBy($user)->performedOn($user)->log('2FA desactivado');
 

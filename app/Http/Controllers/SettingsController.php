@@ -31,7 +31,8 @@ class SettingsController extends Controller
             'system_slogan'             => 'nullable|string|max:255',
             'acta_header_text'          => 'nullable|string',
             'acta_footer_text'          => 'nullable|string',
-            'company_logo'              => 'nullable|image|mimes:png,jpg,jpeg,svg|max:2048',
+            // SVG excluido: puede contener <script> embebido y provocar XSS same-origin.
+            'company_logo'              => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
             'user_email_domains'        => 'nullable|string|max:500',
             // 2FA
             'security_2fa_enabled'      => 'nullable|in:0,1',
@@ -41,9 +42,19 @@ class SettingsController extends Controller
             'security_2fa_grace_days'   => 'nullable|integer|min:0|max:365',
         ]);
 
-        // ── Guardar logo si se subió ───────────────────────────────────
+        // ── Guardar logo si se subio ───────────────────────────────────
+        // Disco 'public' (storage/app/public) y nombre aleatorio: evita colisiones
+        // y path-traversal. El mime ya fue validado arriba.
         if ($request->hasFile('company_logo')) {
-            $path = $request->file('company_logo')->store('public/logos');
+            $file = $request->file('company_logo');
+
+            // Defensa en profundidad: rechazar si la extension no coincide con el mime.
+            $allowed = ['png', 'jpg', 'jpeg', 'webp'];
+            if (!in_array(strtolower($file->getClientOriginalExtension()), $allowed, true)) {
+                return back()->withErrors(['company_logo' => 'Formato no permitido.'])->withInput();
+            }
+
+            $path = $file->store('logos', 'public');
             Setting::set('company_logo', Storage::url($path));
         }
 

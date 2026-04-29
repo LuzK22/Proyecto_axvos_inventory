@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AXVOS Inventory - Gestión de Activos Premium</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Mismos estilos globales del dashboard.html + nuevos específicos */
+        :root {
+            --bg-base: #0a0f1c;
+            --bg-panel: rgba(15, 23, 42, 0.65);
+            --bg-panel-hover: rgba(15, 23, 42, 0.85);
+            --border-light: rgba(255, 255, 255, 0.08);
+            
+            --color-primary: #1e3a8a;
+            --color-primary-light: #3b82f6;
+            --color-secondary: #0f766e;
+            --color-secondary-light: #2dd4bf;
+            --color-accent: #7c3aed;
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            
+            --success: #10b981;
+            --success-bg: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b;
+            --warning-bg: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444;
+            --danger-bg: rgba(239, 68, 68, 0.15);
+            --info: #3b82f6;
+            --info-bg: rgba(59, 130, 246, 0.15);
+
+            --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --blur-strength: 20px;
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            
+            --sidebar-width: 260px;
+            --topbar-height: 70px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 80% 20%, rgba(15, 118, 110, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 20% 80%, rgba(124, 58, 237, 0.08) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+
+        .glass {
+            background: var(--bg-panel);
+            backdrop-filter: blur(var(--blur-strength));
+            -webkit-backdrop-filter: blur(var(--blur-strength));
+            border: 1px solid var(--border-light);
+            box-shadow: var(--shadow-glass);
+            border-radius: 12px;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .anim-up { animation: fadeInUp 0.5s ease-out forwards; opacity: 0; }
+        .d-1 { animation-delay: 0.1s; } .d-2 { animation-delay: 0.2s; } .d-3 { animation-delay: 0.3s; }
+
+        /* --- SIDEBAR & TOPBAR (Reutilizado) --- */
+        .sidebar {
+            width: var(--sidebar-width); height: 100vh; position: fixed; left: 0; top: 0;
+            display: flex; flex-direction: column; z-index: 100;
+            border-right: 1px solid var(--border-light); background: rgba(10, 15, 28, 0.8); backdrop-filter: blur(25px);
+        }
+        .sidebar-header { height: var(--topbar-height); display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid var(--border-light); }
+        .logo-container { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text-main); }
+        .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--color-secondary-light), var(--color-primary-light)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: white; }
+        .logo-text { font-size: 1.25rem; font-weight: 700; background: linear-gradient(to right, #fff, var(--text-muted)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .sidebar-nav { flex: 1; padding: 24px 12px; overflow-y: auto; }
+        .nav-item { display: flex; align-items: center; gap: 16px; padding: 12px 16px; color: var(--text-muted); text-decoration: none; border-radius: 12px; margin-bottom: 8px; transition: var(--transition-smooth); }
+        .nav-item i { width: 24px; text-align: center; }
+        .nav-item:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.05); }
+        .nav-item.active { color: var(--color-secondary-light); background: linear-gradient(90deg, rgba(15, 118, 110, 0.15), transparent); border-left: 4px solid var(--color-secondary-light); }
+
+        .main-content { margin-left: var(--sidebar-width); flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+        .topbar { height: var(--topbar-height); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; position: sticky; top: 0; z-index: 90; background: rgba(10, 15, 28, 0.5); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border-light); }
+        .search-bar { position: relative; width: 400px; }
+        .search-bar i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .search-bar input { width: 100%; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-light); border-radius: 20px; padding: 10px 16px 10px 48px; color: var(--text-main); font-size: 0.875rem; transition: var(--transition-smooth); }
+        .search-bar input:focus { outline: none; border-color: var(--color-secondary); box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2); }
+        .topbar-actions { display: flex; align-items: center; gap: 20px; }
+        .action-btn { background: transparent; border: none; color: var(--text-muted); font-size: 1.25rem; cursor: pointer; width: 40px; height: 40px; border-radius: 50%; transition: var(--transition-smooth); }
+        .action-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.1); }
+
+        /* --- CONTENIDO ACTIVOS --- */
+        .page-container { padding: 32px; flex: 1; display: flex; flex-direction: column; gap: 24px; }
+
+        /* Header */
+        .page-header { display: flex; justify-content: space-between; align-items: flex-end; }
+        .breadcrumb { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+        .breadcrumb span.active { color: var(--color-secondary-light); }
+        .page-title h1 { font-size: 2rem; font-weight: 700; margin-bottom: 4px; }
+        
+        .header-actions { display: flex; gap: 12px; }
+        .btn { padding: 10px 20px; border-radius: 8px; font-weight: 600; font-size: 0.875rem; cursor: pointer; transition: var(--transition-smooth); display: flex; align-items: center; gap: 8px; }
+        .btn-outline { background: transparent; border: 1px solid var(--border-light); color: var(--text-main); }
+        .btn-outline:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--text-muted); }
+        .btn-primary { background: linear-gradient(135deg, var(--color-secondary), var(--color-primary)); border: none; color: white; box-shadow: 0 4px 15px rgba(15, 118, 110, 0.3); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(15, 118, 110, 0.4); }
+
+        /* Stats Bar */
+        .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        .stat-card { padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+        .stat-info p { color: var(--text-muted); font-size: 0.875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-info h3 { font-size: 1.875rem; font-weight: 700; margin-top: 4px; }
+        .stat-icon { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+        .stat-icon.total { background: rgba(59, 130, 246, 0.1); color: var(--info); }
+        .stat-icon.assigned { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+        .stat-icon.available { background: rgba(139, 92, 246, 0.1); color: var(--accent); }
+        .stat-icon.maintenance { background: rgba(245, 158, 11, 0.1); color: var(--warning); }
+
+        /* Main Layout: Filters + Table */
+        .content-grid { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
+
+        /* Filtros Laterales */
+        .filters-panel { padding: 20px; }
+        .filter-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-light); padding-bottom: 12px; }
+        .filter-header h3 { font-size: 1rem; font-weight: 600; }
+        .filter-clear { color: var(--text-muted); font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
+        .filter-clear:hover { color: var(--text-main); }
+        
+        .filter-group { margin-bottom: 20px; }
+        .filter-group-title { font-size: 0.875rem; font-weight: 600; color: var(--text-dark); margin-bottom: 12px; display: flex; justify-content: space-between; cursor: pointer; }
+        .filter-option { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.875rem; color: var(--text-muted); cursor: pointer; transition: var(--transition-smooth); }
+        .filter-option:hover { color: var(--text-main); }
+        
+        /* Checkbox Custom */
+        .checkbox-container { display: flex; align-items: center; gap: 8px; position: relative; cursor: pointer; }
+        .checkbox-container input { opacity: 0; position: absolute; }
+        .checkmark { width: 16px; height: 16px; border: 1px solid var(--text-muted); border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: var(--transition-smooth); }
+        .checkbox-container input:checked ~ .checkmark { background: var(--color-secondary); border-color: var(--color-secondary); }
+        .checkbox-container input:checked ~ .checkmark::after { content: '\f00c'; font-family: "Font Awesome 6 Free"; font-weight: 900; color: white; font-size: 0.6rem; }
+        .checkbox-container input:checked ~ .filter-label { color: white; font-weight: 600; }
+        .filter-count { background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 12px; font-size: 0.75rem; }
+
+        /* --- TABLA PREMIUM --- */
+        .table-container { padding: 20px; overflow-x: auto; }
+        
+        /* Search & Chips */
+        .table-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .table-search { position: relative; width: 300px; }
+        .table-search i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .table-search input { width: 100%; background: transparent; border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 16px 10px 48px; color: var(--text-main); font-size: 0.875rem; }
+        .table-search input:focus { outline: none; border-color: var(--color-secondary); }
+        
+        .chips-container { display: flex; gap: 8px; align-items: center; }
+        .chip { background: rgba(15, 118, 110, 0.15); border: 1px solid rgba(15, 118, 110, 0.3); color: var(--color-secondary-light); padding: 4px 12px; border-radius: 16px; font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+        .chip i { cursor: pointer; }
+        .chip i:hover { color: white; }
+
+        /* Tabla */
+        table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
+        th { text-align: left; padding: 12px 16px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border-light); }
+        td { padding: 16px; background: rgba(255, 255, 255, 0.02); transition: var(--transition-smooth); border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
+        
+        /* Bordes redondeados para filas (simulando cards) */
+        td:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; border-left: 3px solid transparent; }
+        td:last-child { border-top-right-radius: 8px; border-bottom-right-radius: 8px; border-right: 1px solid transparent; }
+
+        /* Hover de Fila */
+        tbody tr { cursor: pointer; }
+        tbody tr:hover td { background: rgba(255, 255, 255, 0.06); border-top-color: var(--border-light); border-bottom-color: var(--border-light); }
+        tbody tr:hover td:first-child { border-left-color: var(--color-secondary-light); border-top-color: var(--border-light); border-bottom-color: var(--border-light); }
+        tbody tr:hover td:last-child { border-right-color: var(--border-light); }
+
+        /* Elementos de celda */
+        .asset-cell { display: flex; align-items: center; gap: 16px; }
+        .asset-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; background: rgba(255,255,255,0.05); }
+        .asset-info h4 { font-size: 0.875rem; font-weight: 600; margin-bottom: 2px; }
+        .asset-info p { font-size: 0.75rem; color: var(--text-muted); }
+        
+        .code-cell { font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; color: var(--text-dark); background: rgba(0,0,0,0.3); padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border-light); }
+        
+        .user-cell { display: flex; align-items: center; gap: 8px; }
+        .user-avatar-mini { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+        .user-name-mini { font-size: 0.875rem; font-weight: 600; }
+        .user-unassigned { color: var(--text-muted); font-style: italic; font-size: 0.875rem; }
+
+        .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+        .badge-success { background: var(--success-bg); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-info { background: var(--info-bg); color: var(--info); border: 1px solid rgba(59, 130, 246, 0.3); }
+        .badge-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .badge-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; background-color: currentColor; }
+
+        .date-cell { font-size: 0.875rem; color: var(--text-dark); }
+        .action-cell { text-align: right; }
+        .row-action { background: transparent; border: none; color: var(--text-muted); width: 32px; height: 32px; border-radius: 4px; cursor: pointer; transition: var(--transition-smooth); }
+        .row-action:hover { color: var(--text-main); background: rgba(255,255,255,0.1); }
+
+        /* Paginación */
+        .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border-light); }
+        .page-info { font-size: 0.875rem; color: var(--text-muted); }
+        .page-controls { display: flex; gap: 8px; }
+        .page-btn { background: rgba(255,255,255,0.03); border: 1px solid var(--border-light); color: var(--text-main); width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: var(--transition-smooth); font-size: 0.875rem; }
+        .page-btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); border-color: var(--text-muted); }
+        .page-btn.active { background: var(--color-primary); border-color: var(--color-primary); font-weight: 700; box-shadow: 0 4px 10px rgba(30, 58, 138, 0.5); }
+        .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        footer { text-align: center; color: var(--text-muted); font-size: 0.75rem; padding: 24px; margin-top: auto; border-top: 1px solid var(--border-light); }
+
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar glass">
+        <div class="sidebar-header">
+            <a href="#" class="logo-container">
+                <div class="logo-icon">X</div>
+                <div class="logo-text">AXVOS</div>
+            </a>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item">
+                <i class="fa-solid fa-chart-pie"></i><span>Dashboard</span>
+            </a>
+            <a href="activos.html" class="nav-item active">
+                <i class="fa-solid fa-laptop-code"></i><span>Activos TI</span>
+            </a>
+            <a href="#" class="nav-item">
+                <i class="fa-solid fa-users"></i><span>Colaboradores</span>
+            </a>
+            <a href="#" class="nav-item">
+                <i class="fa-solid fa-file-contract"></i><span>Asignaciones</span>
+            </a>
+        </nav>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="search-bar">
+                <i class="fa-solid fa-search"></i>
+                <input type="text" placeholder="Buscar general...">
+            </div>
+            <div class="topbar-actions">
+                <button class="action-btn"><i class="fa-regular fa-bell"></i></button>
+                <button class="action-btn" style="width: auto; padding: 0 8px; border-radius: 20px;">
+                    <img src="https://ui-avatars.com/api/?name=Admin&background=7c3aed&color=fff" alt="User" style="width: 32px; height: 32px; border-radius: 50%;">
+                </button>
+            </div>
+        </header>
+
+        <div class="page-container">
+            
+            <!-- Header -->
+            <div class="page-header anim-up">
+                <div>
+                    <div class="breadcrumb">
+                        <span>Inventario</span> <i class="fa-solid fa-chevron-right" style="font-size: 0.6rem;"></i> <span class="active">Activos TI</span>
+                    </div>
+                    <div class="page-title">
+                        <h1>Catálogo de Activos</h1>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-outline"><i class="fa-solid fa-download"></i> Exportar</button>
+                    <button class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nuevo Activo</button>
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="stats-bar anim-up d-1">
+                <div class="stat-card glass">
+                    <div class="stat-info">
+                        <p>Total Equipos</p>
+                        <h3>1,248</h3>
+                    </div>
+                    <div class="stat-icon total"><i class="fa-solid fa-boxes-stacked"></i></div>
+                </div>
+                <div class="stat-card glass">
+                    <div class="stat-info">
+                        <p>Asignados</p>
+                        <h3>986</h3>
+                    </div>
+                    <div class="stat-icon assigned"><i class="fa-solid fa-user-check"></i></div>
+                </div>
+                <div class="stat-card glass">
+                    <div class="stat-info">
+                        <p>Stock Disponible</p>
+                        <h3>220</h3>
+                    </div>
+                    <div class="stat-icon available"><i class="fa-solid fa-box-open"></i></div>
+                </div>
+                <div class="stat-card glass">
+                    <div class="stat-info">
+                        <p>Mantenimiento</p>
+                        <h3>42</h3>
+                    </div>
+                    <div class="stat-icon maintenance"><i class="fa-solid fa-wrench"></i></div>
+                </div>
+            </div>
+
+            <!-- Layout Grid -->
+            <div class="content-grid anim-up d-2">
+                
+                <!-- Filters -->
+                <aside class="filters-panel glass">
+                    <div class="filter-header">
+                        <h3><i class="fa-solid fa-filter"></i> Filtros</h3>
+                        <span class="filter-clear">Limpiar</span>
+                    </div>
+
+                    <div class="filter-group">
+                        <div class="filter-group-title">
+                            <span>Estado</span>
+                            <i class="fa-solid fa-chevron-up"></i>
+                        </div>
+                        <div class="filter-options">
+                            <label class="filter-option">
+                                <div class="checkbox-container">
+                                    <input type="checkbox" checked>
+                                    <span class="checkmark"></span>
+                                    <span class="filter-label">Asignado</span>
+                                </div>
+                                <span class="filter-count">986</span>
+                            </label>
+                            <label class="filter-option">
+                                <div class="checkbox-container">
+                                    <input type="checkbox" checked>
+                                    <span class="checkmark"></span>
+                                    <span class="filter-label">Disponible</span>
+                                </div>
+                                <span class="filter-count">220</span>
+                            </label>
+                            <label class="filter-option">
+                                <div class="checkbox-container">
+                                    <input type="checkbox">
+                                    <span class="checkmark"></span>
+                                    <span class="filter-label">Mantenimiento</span>
+                                </div>
+                                <span class="filter-count">42</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <div class="filter-group-title">
+                            <span>Tipo de Equipo</span>
+                            <i class="fa-solid fa-chevron-up"></i>
+                        </div>
+                        <div class="filter-options">
+                            <label class="filter-option">
+                                <div class="checkbox-container"><input type="checkbox"><span class="checkmark"></span><span class="filter-label">Laptops</span></div>
+                                <span class="filter-count">450</span>
+                            </label>
+                            <label class="filter-option">
+                                <div class="checkbox-container"><input type="checkbox"><span class="checkmark"></span><span class="filter-label">Monitores</span></div>
+                                <span class="filter-count">380</span>
+                            </label>
+                            <label class="filter-option">
+                                <div class="checkbox-container"><input type="checkbox"><span class="checkmark"></span><span class="filter-label">Móviles</span></div>
+                                <span class="filter-count">125</span>
+                            </label>
+                            <label class="filter-option">
+                                <div class="checkbox-container"><input type="checkbox"><span class="checkmark"></span><span class="filter-label">Servidores</span></div>
+                                <span class="filter-count">12</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <div class="filter-group-title">
+                            <span>Sede</span>
+                            <i class="fa-solid fa-chevron-up"></i>
+                        </div>
+                        <div class="filter-options">
+                            <label class="filter-option">
+                                <div class="checkbox-container"><input type="checkbox"><span class="checkmark"></span><span class="filter-label">Bogotá Principal</span></div>
+                            </label>
+                            <label class="filter-option">
+                                <div class="checkbox-container"><input type="checkbox"><span class="checkmark"></span><span class="filter-label">Medellín</span></div>
+                            </label>
+                            <label class="filter-option">
+                                <div class="checkbox-container"><input type="checkbox"><span class="checkmark"></span><span class="filter-label">Cali</span></div>
+                            </label>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Table Container -->
+                <div class="table-container glass">
+                    
+                    <div class="table-toolbar">
+                        <div class="chips-container">
+                            <span class="chip">Estado: Asignado <i class="fa-solid fa-xmark"></i></span>
+                            <span class="chip">Estado: Disponible <i class="fa-solid fa-xmark"></i></span>
+                        </div>
+                        <div class="table-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" placeholder="Buscar código, modelo...">
+                        </div>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Activo</th>
+                                <th>Código Interno</th>
+                                <th>Asignado a</th>
+                                <th>Sede</th>
+                                <th>Estado</th>
+                                <th>Ingreso</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Fila 1 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #3b82f6;"><i class="fa-solid fa-laptop"></i></div>
+                                        <div class="asset-info">
+                                            <h4>MacBook Pro M2 14"</h4>
+                                            <p>Apple • 16GB RAM • 512GB SSD</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">LPT-0428</span></td>
+                                <td>
+                                    <div class="user-cell">
+                                        <img src="https://ui-avatars.com/api/?name=Carlos+Ramirez&background=10b981&color=fff" class="user-avatar-mini" alt="Avatar">
+                                        <span class="user-name-mini">Carlos Ramírez</span>
+                                    </div>
+                                </td>
+                                <td class="date-cell">Bogotá</td>
+                                <td>
+                                    <span class="status-badge badge-success"><span class="status-dot"></span> Asignado</span>
+                                </td>
+                                <td class="date-cell">12 Ene 2025</td>
+                                <td class="action-cell">
+                                    <button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                                </td>
+                            </tr>
+                            
+                            <!-- Fila 2 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #10b981;"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                                        <div class="asset-info">
+                                            <h4>iPhone 14 Pro</h4>
+                                            <p>Apple • 256GB • Space Black</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">MOV-0192</span></td>
+                                <td>
+                                    <span class="user-unassigned">— En inventario —</span>
+                                </td>
+                                <td class="date-cell">Bogotá</td>
+                                <td>
+                                    <span class="status-badge badge-info"><span class="status-dot"></span> Disponible</span>
+                                </td>
+                                <td class="date-cell">05 Mar 2025</td>
+                                <td class="action-cell"><button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+                            </tr>
+
+                            <!-- Fila 3 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #3b82f6;"><i class="fa-solid fa-laptop"></i></div>
+                                        <div class="asset-info">
+                                            <h4>Dell Latitude 7420</h4>
+                                            <p>Dell • Core i7 • 16GB RAM</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">LPT-1850</span></td>
+                                <td>
+                                    <span class="user-unassigned">— Soporte TI —</span>
+                                </td>
+                                <td class="date-cell">Medellín</td>
+                                <td>
+                                    <span class="status-badge badge-warning"><span class="status-dot"></span> Mantenimiento</span>
+                                </td>
+                                <td class="date-cell">22 Ago 2023</td>
+                                <td class="action-cell"><button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+                            </tr>
+
+                            <!-- Fila 4 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #f59e0b;"><i class="fa-solid fa-desktop"></i></div>
+                                        <div class="asset-info">
+                                            <h4>Monitor LG UltraWide 34"</h4>
+                                            <p>LG • IPS • 75Hz</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">MON-2201</span></td>
+                                <td>
+                                    <div class="user-cell">
+                                        <img src="https://ui-avatars.com/api/?name=Laura+Gomez&background=f59e0b&color=fff" class="user-avatar-mini" alt="Avatar">
+                                        <span class="user-name-mini">Laura Gómez</span>
+                                    </div>
+                                </td>
+                                <td class="date-cell">Bogotá</td>
+                                <td>
+                                    <span class="status-badge badge-success"><span class="status-dot"></span> Asignado</span>
+                                </td>
+                                <td class="date-cell">10 Sep 2024</td>
+                                <td class="action-cell"><button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+                            </tr>
+
+                            <!-- Fila 5 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #8b5cf6;"><i class="fa-solid fa-server"></i></div>
+                                        <div class="asset-info">
+                                            <h4>HP ProLiant DL380</h4>
+                                            <p>HP • Gen10 • 128GB RAM</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">SRV-0012</span></td>
+                                <td>
+                                    <span class="user-unassigned">— Data Center —</span>
+                                </td>
+                                <td class="date-cell">Cali</td>
+                                <td>
+                                    <span class="status-badge badge-danger"><span class="status-dot"></span> Baja Definitiva</span>
+                                </td>
+                                <td class="date-cell">15 Ene 2019</td>
+                                <td class="action-cell"><button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+                            </tr>
+
+                            <!-- Fila 6 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #3b82f6;"><i class="fa-solid fa-laptop"></i></div>
+                                        <div class="asset-info">
+                                            <h4>HP EliteBook 840</h4>
+                                            <p>HP • Core i5 • 8GB RAM</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">LPT-0922</span></td>
+                                <td>
+                                    <div class="user-cell">
+                                        <img src="https://ui-avatars.com/api/?name=Diego+Ruiz&background=3b82f6&color=fff" class="user-avatar-mini" alt="Avatar">
+                                        <span class="user-name-mini">Diego Ruiz</span>
+                                    </div>
+                                </td>
+                                <td class="date-cell">Medellín</td>
+                                <td>
+                                    <span class="status-badge badge-success"><span class="status-dot"></span> Asignado</span>
+                                </td>
+                                <td class="date-cell">05 Abr 2022</td>
+                                <td class="action-cell"><button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+                            </tr>
+
+                            <!-- Fila 7 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #10b981;"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                                        <div class="asset-info">
+                                            <h4>iPad Air</h4>
+                                            <p>Apple • 5ta Gen • 64GB</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">TAB-0304</span></td>
+                                <td>
+                                    <span class="user-unassigned">— En inventario —</span>
+                                </td>
+                                <td class="date-cell">Bogotá</td>
+                                <td>
+                                    <span class="status-badge badge-info"><span class="status-dot"></span> Disponible</span>
+                                </td>
+                                <td class="date-cell">12 Nov 2023</td>
+                                <td class="action-cell"><button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+                            </tr>
+
+                            <!-- Fila 8 -->
+                            <tr>
+                                <td>
+                                    <div class="asset-cell">
+                                        <div class="asset-icon" style="color: #f59e0b;"><i class="fa-solid fa-print"></i></div>
+                                        <div class="asset-info">
+                                            <h4>Impresora HP LaserJet</h4>
+                                            <p>HP • Pro M404dw • B/N</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="code-cell">IMP-0056</span></td>
+                                <td>
+                                    <span class="user-unassigned">— Área Contable —</span>
+                                </td>
+                                <td class="date-cell">Cali</td>
+                                <td>
+                                    <span class="status-badge badge-success"><span class="status-dot"></span> Asignado</span>
+                                </td>
+                                <td class="date-cell">28 Feb 2021</td>
+                                <td class="action-cell"><button class="row-action"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+                            </tr>
+
+                        </tbody>
+                    </table>
+
+                    <div class="pagination">
+                        <div class="page-info">Mostrando 1-8 de 1,248 activos</div>
+                        <div class="page-controls">
+                            <button class="page-btn" disabled><i class="fa-solid fa-chevron-left"></i></button>
+                            <button class="page-btn active">1</button>
+                            <button class="page-btn">2</button>
+                            <button class="page-btn">3</button>
+                            <button class="page-btn">...</button>
+                            <button class="page-btn">156</button>
+                            <button class="page-btn"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <footer>AXVOS Inventory v2.0 Premium © 2026</footer>
+    </main>
+
+</body>
+</html>

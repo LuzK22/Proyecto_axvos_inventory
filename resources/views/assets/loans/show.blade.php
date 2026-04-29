@@ -165,7 +165,7 @@
         @if($loanActas->isEmpty())
         <form method="POST" action="{{ route('actas.generate.from.loan', $loan) }}">
             @csrf
-            <button type="submit" class="btn btn-sm" style="background:#6d28d9;color:#fff;border-color:#6d28d9;font-size:.78rem;">
+            <button type="submit" class="btn btn-sm btn-primary">
                 <i class="fas fa-plus mr-1"></i> Generar Carta
             </button>
         </form>

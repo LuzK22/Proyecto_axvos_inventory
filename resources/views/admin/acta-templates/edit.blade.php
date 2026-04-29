@@ -66,12 +66,108 @@
 
             <div class="form-group">
                 <label class="font-weight-bold">Reemplazar archivo (opcional)</label>
-                <input type="file" name="template_file" class="form-control" accept=".xlsx">
-                <small class="text-muted">Si subes uno nuevo, se reemplaza el anterior.</small>
+                @if($template->file_path)
+                    <div class="input-group">
+                        <div class="form-control d-flex align-items-center bg-light">
+                            <i class="fas fa-file-excel text-success mr-2"></i>
+                            <span class="text-truncate">{{ basename($template->file_path) }}</span>
+                            <small class="text-muted ml-2">({{ strtoupper($template->template_type) }})</small>
+                        </div>
+                        <div class="input-group-append">
+                            <a href="{{ route('admin.acta-templates.download', $template) }}" 
+                               class="btn btn-outline-secondary" target="_blank" title="Descargar archivo actual">
+                                <i class="fas fa-download"></i>
+                            </a>
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mt-1">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Archivo actual adjunto. Si seleccionas uno nuevo, se reemplazará.
+                    </small>
+                    <input type="file" name="template_file" class="form-control mt-2" accept=".xlsx" 
+                           placeholder="Selecciona un archivo para reemplazar el actual">
+                @else
+                    <input type="file" name="template_file" class="form-control" accept=".xlsx" 
+                           placeholder="No se ha seleccionado ningún archivo">
+                    <small class="text-muted">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        No hay archivo adjunto. Debes subir uno para activar la plantilla.
+                    </small>
+                @endif
+            </div>
+
+            <!-- POSICIONES DE FIRMAS PDF -->
+            <div class="card border-primary">
+                <div class="card-header bg-primary text-white">
+                    <i class="fas fa-signature mr-2"></i>
+                    Posiciones de Firmas PDF
+                </div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Configura las coordenadas (X, Y) donde se colocarán las firmas en el PDF generado.
+                        Las coordenadas son en milímetros desde la esquina superior izquierda.
+                    </p>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-primary font-weight-bold">
+                                <i class="fas fa-user mr-1"></i> Colaborador / Receptor
+                            </h6>
+                            <div class="row">
+                                <div class="col-4">
+                                    <label>Posición X</label>
+                                    <input type="number" name="signature_collaborator_x" 
+                                           class="form-control" value="45" min="0" max="200">
+                                </div>
+                                <div class="col-4">
+                                    <label>Posición Y</label>
+                                    <input type="number" name="signature_collaborator_y" 
+                                           class="form-control" value="195" min="0" max="300">
+                                </div>
+                                <div class="col-4">
+                                    <label>Ancho (mm)</label>
+                                    <input type="number" name="signature_collaborator_width" 
+                                           class="form-control" value="45" min="10" max="100">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <h6 class="text-success font-weight-bold">
+                                <i class="fas fa-user-shield mr-1"></i> Responsable
+                            </h6>
+                            <div class="row">
+                                <div class="col-4">
+                                    <label>Posición X</label>
+                                    <input type="number" name="signature_responsible_x" 
+                                           class="form-control" value="150" min="0" max="200">
+                                </div>
+                                <div class="col-4">
+                                    <label>Posición Y</label>
+                                    <input type="number" name="signature_responsible_y" 
+                                           class="form-control" value="195" min="0" max="300">
+                                </div>
+                                <div class="col-4">
+                                    <label>Ancho (mm)</label>
+                                    <input type="number" name="signature_responsible_width" 
+                                           class="form-control" value="45" min="10" max="100">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-sm btn-outline-info" onclick="previewSignaturePositions()">
+                            <i class="fas fa-eye mr-1"></i> Vista previa de posiciones
+                        </button>
+                        <small class="text-muted ml-2">Las posiciones se aplicarán automáticamente al generar PDFs</small>
+                    </div>
+                </div>
             </div>
 
             <div class="d-flex justify-content-between">
-                <button class="btn btn-primary">
+                <button type="submit" class="btn btn-primary">
                     <i class="fas fa-save mr-1"></i> Guardar cambios
                 </button>
                 <a href="{{ route('admin.acta-templates.fields.index', $template) }}" class="btn btn-outline-primary">
@@ -81,5 +177,56 @@
         </form>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Cargar valores existentes si hay configuración
+    const existingSettings = @json($template->pdf_settings_json ?? '{}');
+    
+    if (existingSettings.signature_positions) {
+        const positions = existingSettings.signature_positions;
+        
+        // Colaborador
+        if (positions.collaborator) {
+            document.querySelector('input[name="signature_collaborator_x"]').value = positions.collaborator.x || 45;
+            document.querySelector('input[name="signature_collaborator_y"]').value = positions.collaborator.y || 195;
+            document.querySelector('input[name="signature_collaborator_width"]').value = positions.collaborator.width || 45;
+        }
+        
+        // Responsable
+        if (positions.responsible) {
+            document.querySelector('input[name="signature_responsible_x"]').value = positions.responsible.x || 150;
+            document.querySelector('input[name="signature_responsible_y"]').value = positions.responsible.y || 195;
+            document.querySelector('input[name="signature_responsible_width"]').value = positions.responsible.width || 45;
+        }
+    }
+});
+
+function previewSignaturePositions() {
+    const collabX = document.querySelector('input[name="signature_collaborator_x"]').value;
+    const collabY = document.querySelector('input[name="signature_collaborator_y"]').value;
+    const collabW = document.querySelector('input[name="signature_collaborator_width"]').value;
+    
+    const respX = document.querySelector('input[name="signature_responsible_x"]').value;
+    const respY = document.querySelector('input[name="signature_responsible_y"]').value;
+    const respW = document.querySelector('input[name="signature_responsible_width"]').value;
+    
+    const message = `
+Vista previa de posiciones de firmas:
+
+📋 Colaborador:
+   Posición: X=${collabX}mm, Y=${collabY}mm
+   Ancho: ${collabW}mm
+
+📋 Responsable:
+   Posición: X=${respX}mm, Y=${respY}mm  
+   Ancho: ${respW}mm
+
+💡 Tip: Un página carta mide 216mm x 279mm
+    `;
+    
+    alert(message);
+}
+</script>
 
 @stop

@@ -189,7 +189,7 @@ class ExpedienteController extends Controller
             return back()->with('error', 'No se encontraron activos válidos para devolver.');
         }
 
-        $availableStatus = Status::where('name', 'Disponible')->firstOrFail();
+        $availableStatus = Status::resolve('Disponible');
         $returnedAaIds   = [];
         $acta            = null;
 

@@ -2,77 +2,88 @@
 @section('title', 'Gestor Documental')
 
 @section('content_header')
-<div class="d-flex align-items-center justify-content-between">
-    <div>
-        <h1 class="m-0 font-weight-bold" style="color:#1e293b;font-size:1.35rem;letter-spacing:-.01em;">
-            <i class="fas fa-folder-open mr-2" style="color:#334155;font-size:1.1rem;"></i>
-            Gestor Documental
-        </h1>
-        <small class="text-muted">Repositorio de actas · Auditoría ISO 27001 — {{ now()->format('d/m/Y') }}</small>
-    </div>
-    @can('actas.create')
-    <a href="{{ route('actas.create') }}" class="btn btn-sm btn-primary" style="font-size:.8rem;">
-        <i class="fas fa-plus mr-1"></i> Nueva Acta
-    </a>
-    @endcan
-</div>
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li class="breadcrumb-item active">Gestor Documental</li>
+    </ol>
+</nav>
 @stop
 
 @section('content')
 
-{{-- ── Acceso rápido global ──────────────────────────────────────────── --}}
-<div class="row mb-4">
-
-    <div class="col-md-4 mb-3">
-        <a href="{{ route('actas.index') }}" class="doc-quick-card">
-            <span class="doc-quick-icon" style="background:#eff6ff;">
-                <i class="fas fa-file-alt" style="color:#1d4ed8;"></i>
-            </span>
-            <div class="doc-quick-body">
-                <div class="doc-quick-title">Todas las Actas</div>
-                <div class="doc-quick-sub">Repositorio completo TI + Otros</div>
-            </div>
-            <i class="fas fa-arrow-right doc-quick-arrow"></i>
-        </a>
+{{-- ── Cabecera ───────────────────────────────────────────────────── --}}
+<div class="admin-section-header mb-4">
+    <a href="{{ route('dashboard') }}" class="admin-back-link mb-3 d-inline-flex">
+        <i class="fas fa-arrow-left"></i> Dashboard
+    </a>
+    <div class="d-flex align-items-center mt-2">
+        <div class="asc-icon mr-3">
+            <i class="fas fa-folder-open"></i>
+        </div>
+        <div>
+            <h4 class="admin-section-title">Gestor Documental</h4>
+            <p class="admin-section-meta">Repositorio de actas · Auditoría ISO 27001 — {{ now()->format('d/m/Y') }}</p>
+        </div>
+        @can('actas.create')
+        <div class="ml-auto">
+            <a href="{{ route('actas.create') }}" class="btn btn-sm btn-primary">
+                <i class="fas fa-plus mr-1"></i> Nueva Acta
+            </a>
+        </div>
+        @endcan
     </div>
-
-    <div class="col-md-4 mb-3">
-        <a href="{{ route('actas.index', ['filter' => 'pending']) }}" class="doc-quick-card">
-            <span class="doc-quick-icon" style="background:#fef3c7;">
-                <i class="fas fa-pen-nib" style="color:#92400e;"></i>
-            </span>
-            <div class="doc-quick-body">
-                <div class="doc-quick-title">Pendientes de Firma</div>
-                <div class="doc-quick-sub">Actas en espera de aprobación</div>
-            </div>
-            <i class="fas fa-arrow-right doc-quick-arrow"></i>
-        </a>
-    </div>
-
-    <div class="col-md-4 mb-3">
-        <a href="{{ route('actas.index', ['filter' => 'signed']) }}" class="doc-quick-card">
-            <span class="doc-quick-icon" style="background:#f0fdf4;">
-                <i class="fas fa-check-circle" style="color:#15803d;"></i>
-            </span>
-            <div class="doc-quick-body">
-                <div class="doc-quick-title">Archivo General</div>
-                <div class="doc-quick-sub">Actas firmadas y auditadas</div>
-            </div>
-            <i class="fas fa-arrow-right doc-quick-arrow"></i>
-        </a>
-    </div>
-
 </div>
 
-{{-- ── Repositorio por categoría ────────────────────────────────────── --}}
+{{-- ── Acceso rápido global — 3 tarjetas superiores ──────────────── --}}
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <a href="{{ route('actas.index') }}" class="admin-module-card">
+            <span class="amc-icon" style="background:#eff6ff;border-color:#bfdbfe;">
+                <i class="fas fa-file-alt" style="color:#4361c2;"></i>
+            </span>
+            <div class="amc-body">
+                <div class="amc-title">Todas las Actas</div>
+                <div class="amc-sub">Repositorio completo TI + Otros</div>
+            </div>
+            <i class="fas fa-chevron-right amc-arrow"></i>
+        </a>
+    </div>
+    <div class="col-md-4 mb-3">
+        <a href="{{ route('actas.index', ['filter' => 'pending']) }}" class="admin-module-card">
+            <span class="amc-icon" style="background:#fef9ec;border-color:#fde68a;">
+                <i class="fas fa-pen-nib" style="color:#c07a18;"></i>
+            </span>
+            <div class="amc-body">
+                <div class="amc-title">Pendientes de Firma</div>
+                <div class="amc-sub">Actas en espera de aprobación</div>
+            </div>
+            <i class="fas fa-chevron-right amc-arrow"></i>
+        </a>
+    </div>
+    <div class="col-md-4 mb-3">
+        <a href="{{ route('actas.index', ['filter' => 'signed']) }}" class="admin-module-card">
+            <span class="amc-icon" style="background:#f0fdf4;border-color:#bbf7d0;">
+                <i class="fas fa-check-circle" style="color:#2d8a4e;"></i>
+            </span>
+            <div class="amc-body">
+                <div class="amc-title">Archivo General</div>
+                <div class="amc-sub">Actas firmadas y auditadas</div>
+            </div>
+            <i class="fas fa-chevron-right amc-arrow"></i>
+        </a>
+    </div>
+</div>
+
+{{-- ── Repositorio por categoría ────────────────────────────────── --}}
 <div class="row">
 
-    {{-- TI --}}
+    {{-- Activos TI --}}
     <div class="col-lg-6 mb-4">
         <div class="doc-repo-card">
-            <div class="doc-repo-header" style="border-left:3px solid #1d4ed8;">
-                <span class="doc-repo-icon" style="background:#eff6ff;">
-                    <i class="fas fa-laptop" style="color:#1d4ed8;"></i>
+            <div class="doc-repo-header" style="border-left:3px solid #4361c2;">
+                <span class="amc-icon mr-3" style="background:#eff6ff;border-color:#bfdbfe;">
+                    <i class="fas fa-laptop" style="color:#4361c2;"></i>
                 </span>
                 <div>
                     <div class="doc-repo-title">Activos TI</div>
@@ -82,38 +93,38 @@
             <div class="doc-repo-body">
 
                 <a href="{{ route('actas.index', ['category' => 'TI', 'type' => 'entrega']) }}" class="doc-row">
-                    <span class="doc-row-dot" style="background:#dbeafe;border:1.5px solid #93c5fd;">
-                        <i class="fas fa-hand-holding" style="color:#1d4ed8;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#eff6ff;border:1px solid #bfdbfe;">
+                        <i class="fas fa-hand-holding" style="color:#4361c2;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name">Actas de Entrega</span>
-                    <span class="doc-row-type" style="color:#1d4ed8;">Entrega</span>
+                    <span class="doc-row-tag" style="color:#4361c2;background:#eff6ff;">ENTREGA</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
                 <a href="{{ route('actas.index', ['category' => 'TI', 'type' => 'devolucion']) }}" class="doc-row">
-                    <span class="doc-row-dot" style="background:#fef3c7;border:1.5px solid #fcd34d;">
-                        <i class="fas fa-undo" style="color:#92400e;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#fef9ec;border:1px solid #fde68a;">
+                        <i class="fas fa-undo" style="color:#c07a18;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name">Actas de Devolución</span>
-                    <span class="doc-row-type" style="color:#92400e;">Devolución</span>
+                    <span class="doc-row-tag" style="color:#c07a18;background:#fef9ec;">DEVOLUCIÓN</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
                 <a href="{{ route('actas.index', ['category' => 'TI', 'type' => 'prestamo']) }}" class="doc-row">
-                    <span class="doc-row-dot" style="background:#e0f2fe;border:1.5px solid #7dd3fc;">
-                        <i class="fas fa-handshake" style="color:#0369a1;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#ecfeff;border:1px solid #a5f3fc;">
+                        <i class="fas fa-handshake" style="color:#1098ad;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name">Cartas de Préstamo</span>
-                    <span class="doc-row-type" style="color:#0369a1;">Préstamo</span>
+                    <span class="doc-row-tag" style="color:#1098ad;background:#ecfeff;">PRÉSTAMO</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
                 <a href="{{ route('actas.index', ['category' => 'TI', 'filter' => 'signed']) }}" class="doc-row doc-row-archive">
-                    <span class="doc-row-dot" style="background:#f1f5f9;border:1.5px solid #cbd5e1;">
-                        <i class="fas fa-archive" style="color:#475569;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <i class="fas fa-archive" style="color:#64748b;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name" style="color:#64748b;">Archivo TI</span>
-                    <span class="doc-row-type" style="color:#94a3b8;">Firmadas</span>
+                    <span class="doc-row-tag" style="color:#94a3b8;background:#f1f5f9;">FIRMADAS</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
@@ -121,12 +132,12 @@
         </div>
     </div>
 
-    {{-- OTROS --}}
+    {{-- Otros Activos --}}
     <div class="col-lg-6 mb-4">
         <div class="doc-repo-card">
-            <div class="doc-repo-header" style="border-left:3px solid #6d28d9;">
-                <span class="doc-repo-icon" style="background:#ede9fe;">
-                    <i class="fas fa-boxes" style="color:#6d28d9;"></i>
+            <div class="doc-repo-header" style="border-left:3px solid #64748b;">
+                <span class="amc-icon mr-3" style="background:#f8fafc;border-color:#e2e8f0;">
+                    <i class="fas fa-boxes" style="color:#475569;"></i>
                 </span>
                 <div>
                     <div class="doc-repo-title">Otros Activos</div>
@@ -136,38 +147,38 @@
             <div class="doc-repo-body">
 
                 <a href="{{ route('actas.index', ['category' => 'OTRO', 'type' => 'entrega']) }}" class="doc-row">
-                    <span class="doc-row-dot" style="background:#ede9fe;border:1.5px solid #c4b5fd;">
-                        <i class="fas fa-hand-holding" style="color:#6d28d9;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#eff6ff;border:1px solid #bfdbfe;">
+                        <i class="fas fa-hand-holding" style="color:#4361c2;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name">Actas de Entrega</span>
-                    <span class="doc-row-type" style="color:#6d28d9;">Entrega</span>
+                    <span class="doc-row-tag" style="color:#4361c2;background:#eff6ff;">ENTREGA</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
                 <a href="{{ route('actas.index', ['category' => 'OTRO', 'type' => 'devolucion']) }}" class="doc-row">
-                    <span class="doc-row-dot" style="background:#fef3c7;border:1.5px solid #fcd34d;">
-                        <i class="fas fa-undo" style="color:#92400e;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#fef9ec;border:1px solid #fde68a;">
+                        <i class="fas fa-undo" style="color:#c07a18;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name">Actas de Devolución</span>
-                    <span class="doc-row-type" style="color:#92400e;">Devolución</span>
+                    <span class="doc-row-tag" style="color:#c07a18;background:#fef9ec;">DEVOLUCIÓN</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
                 <a href="{{ route('actas.index', ['category' => 'OTRO', 'type' => 'prestamo']) }}" class="doc-row">
-                    <span class="doc-row-dot" style="background:#e0f2fe;border:1.5px solid #7dd3fc;">
-                        <i class="fas fa-handshake" style="color:#0369a1;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#ecfeff;border:1px solid #a5f3fc;">
+                        <i class="fas fa-handshake" style="color:#1098ad;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name">Cartas de Préstamo</span>
-                    <span class="doc-row-type" style="color:#0369a1;">Préstamo</span>
+                    <span class="doc-row-tag" style="color:#1098ad;background:#ecfeff;">PRÉSTAMO</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
                 <a href="{{ route('actas.index', ['category' => 'OTRO', 'filter' => 'signed']) }}" class="doc-row doc-row-archive">
-                    <span class="doc-row-dot" style="background:#f1f5f9;border:1.5px solid #cbd5e1;">
-                        <i class="fas fa-archive" style="color:#475569;font-size:.7rem;"></i>
+                    <span class="doc-row-dot" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <i class="fas fa-archive" style="color:#64748b;font-size:.7rem;"></i>
                     </span>
                     <span class="doc-row-name" style="color:#64748b;">Archivo Otros</span>
-                    <span class="doc-row-type" style="color:#94a3b8;">Firmadas</span>
+                    <span class="doc-row-tag" style="color:#94a3b8;background:#f1f5f9;">FIRMADAS</span>
                     <i class="fas fa-chevron-right doc-row-arrow"></i>
                 </a>
 
@@ -180,62 +191,44 @@
 @stop
 
 @section('css')
+@include('partials.hub-css')
 <style>
-
-/* ── Quick access cards (top row) ──────────────────────────────── */
-.doc-quick-card {
+/* ── Cards de acceso rápido (fila superior) — usa admin-module-card ── */
+.admin-module-card {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 16px 18px;
+    padding: 15px 18px;
     background: #fff;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
     text-decoration: none !important;
     color: #1e293b !important;
     box-shadow: 0 1px 3px rgba(0,0,0,.05);
-    transition: box-shadow .15s ease, border-color .15s ease;
+    transition: box-shadow .15s, border-color .15s, transform .15s;
     height: 100%;
 }
-.doc-quick-card:hover {
-    box-shadow: 0 4px 12px rgba(0,0,0,.09);
+.admin-module-card:hover {
+    box-shadow: 0 4px 14px rgba(0,0,0,.09);
     border-color: #94a3b8;
+    transform: translateY(-2px);
     text-decoration: none !important;
+    color: #1e293b !important;
 }
-.doc-quick-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    font-size: 1.05rem;
+.amc-icon {
+    width: 40px; height: 40px;
+    border-radius: 9px;
+    border: 1px solid #e2e8f0;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 1rem;
 }
-.doc-quick-body { flex: 1; }
-.doc-quick-title {
-    font-size: .88rem;
-    font-weight: 700;
-    color: #1e293b;
-    line-height: 1.2;
-}
-.doc-quick-sub {
-    font-size: .73rem;
-    color: #64748b;
-    margin-top: 2px;
-}
-.doc-quick-arrow {
-    font-size: .7rem;
-    color: #cbd5e1;
-    flex-shrink: 0;
-    transition: color .12s, transform .12s;
-}
-.doc-quick-card:hover .doc-quick-arrow {
-    color: #64748b;
-    transform: translateX(3px);
-}
+.amc-body  { flex: 1; }
+.amc-title { font-size: .86rem; font-weight: 700; color: #1e293b; line-height: 1.2; }
+.amc-sub   { font-size: .72rem; color: #64748b; margin-top: 2px; }
+.amc-arrow { font-size: .65rem; color: #cbd5e1; flex-shrink: 0; transition: color .12s, transform .12s; }
+.admin-module-card:hover .amc-arrow { color: #64748b; transform: translateX(3px); }
 
-/* ── Repository cards ──────────────────────────────────────────── */
+/* ── Tarjetas de repositorio ─────────────────────────────────────── */
 .doc-repo-card {
     background: #fff;
     border: 1px solid #e2e8f0;
@@ -250,80 +243,41 @@
     padding: 14px 18px;
     background: #fafbfc;
     border-bottom: 1px solid #f1f5f9;
-    padding-left: 16px;
 }
-.doc-repo-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    font-size: .95rem;
-}
-.doc-repo-title {
-    font-size: .88rem;
-    font-weight: 700;
-    color: #1e293b;
-    line-height: 1.2;
-}
-.doc-repo-sub {
-    font-size: .71rem;
-    color: #94a3b8;
-    margin-top: 1px;
-}
+.doc-repo-title { font-size: .88rem; font-weight: 700; color: #1e293b; }
+.doc-repo-sub   { font-size: .71rem; color: #94a3b8; margin-top: 1px; }
 
-/* ── Document rows ─────────────────────────────────────────────── */
+/* ── Filas de tipo de documento ──────────────────────────────────── */
 .doc-row {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 13px 18px;
+    padding: 12px 18px;
     border-bottom: 1px solid #f8fafc;
     text-decoration: none !important;
     color: #1e293b !important;
-    transition: background .1s ease;
+    transition: background .1s;
 }
 .doc-row:last-child { border-bottom: none; }
-.doc-row:hover {
-    background: #f8fafc;
-    text-decoration: none !important;
-}
+.doc-row:hover { background: #f8fafc; }
 .doc-row-archive { background: #fafbfc; }
 .doc-row-archive:hover { background: #f1f5f9; }
-
 .doc-row-dot {
-    width: 30px;
-    height: 30px;
+    width: 28px; height: 28px;
     border-radius: 7px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
 }
-.doc-row-name {
-    flex: 1;
-    font-size: .84rem;
-    font-weight: 600;
-    color: #334155;
-}
-.doc-row-type {
-    font-size: .71rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    white-space: nowrap;
+.doc-row-name  { flex: 1; font-size: .83rem; font-weight: 600; color: #334155; }
+.doc-row-tag {
+    font-size: .65rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em;
+    padding: 2px 7px; border-radius: 4px; white-space: nowrap;
 }
 .doc-row-arrow {
-    font-size: .62rem;
-    color: #cbd5e1;
-    flex-shrink: 0;
+    font-size: .6rem; color: #cbd5e1; flex-shrink: 0;
     transition: color .1s, transform .1s;
 }
-.doc-row:hover .doc-row-arrow {
-    color: #94a3b8;
-    transform: translateX(2px);
-}
+.doc-row:hover .doc-row-arrow { color: #94a3b8; transform: translateX(2px); }
 </style>
 @stop

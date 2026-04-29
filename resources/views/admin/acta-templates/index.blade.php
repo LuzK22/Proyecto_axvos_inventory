@@ -43,7 +43,7 @@ $categoryLabel = fn ($category) => match(strtoupper((string) $category)) {
 
 <div class="mb-3 d-flex flex-wrap">
     <a href="{{ route('admin.acta-templates.ti') }}" class="btn btn-sm mr-2 mb-2 {{ $scope === 'TI' ? 'btn-primary' : 'btn-outline-primary' }}">TI</a>
-    <a href="{{ route('admin.acta-templates.otro') }}" class="btn btn-sm mr-2 mb-2 {{ $scope === 'OTRO' ? 'btn-secondary' : 'btn-outline-secondary' }}" style="{{ $scope === 'OTRO' ? 'background:#7c3aed;border-color:#7c3aed;color:#fff;' : 'color:#7c3aed;border-color:#7c3aed;' }}">OTRO</a>
+    <a href="{{ route('admin.acta-templates.otro') }}" class="btn btn-sm mr-2 mb-2 {{ $scope === 'OTRO' ? 'btn-primary' : 'btn-outline-secondary' }}">OTRO</a>
     <a href="{{ route('admin.acta-templates.mixta') }}" class="btn btn-sm mr-2 mb-2 {{ $scope === 'ALL' ? 'btn-success' : 'btn-outline-success' }}">MIXTA</a>
     <a href="{{ route('admin.acta-templates.index') }}" class="btn btn-sm mb-2 {{ empty($scope) ? 'btn-dark' : 'btn-outline-dark' }}">Ver todas</a>
 </div>
@@ -97,6 +97,16 @@ $categoryLabel = fn ($category) => match(strtoupper((string) $category)) {
                                 </button>
                             </form>
                         @endif
+                        <form method="POST"
+                              action="{{ route('admin.acta-templates.destroy', $t) }}"
+                              class="d-inline"
+                              onsubmit="return confirm('¿Eliminar esta plantilla? Esta acción no se puede deshacer.');">
+                            @csrf
+                            @method('DELETE')
+                            <button class="btn btn-sm btn-outline-danger">
+                                <i class="fas fa-trash-alt mr-1"></i> Eliminar
+                            </button>
+                        </form>
                     </td>
                 </tr>
             @empty

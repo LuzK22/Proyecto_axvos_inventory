@@ -196,6 +196,87 @@
             </div>
         </div>
 
+        {{-- ── Panel de Depreciación en Tiempo Real (NIIF NIC 16) ──────── --}}
+        @if($asset->annual_depreciation !== null)
+        <div class="card shadow-sm mt-3">
+            <div class="card-header py-2" style="border-left:4px solid #d97706;">
+                <h6 class="mb-0 font-weight-bold">
+                    <i class="fas fa-chart-line mr-1" style="color:#d97706;"></i> Depreciación — Valor Actual
+                </h6>
+            </div>
+            <div class="card-body py-3">
+                @php
+                    $bookValue   = (float) $asset->current_book_value;
+                    $purchase    = (float) $asset->purchase_value;
+                    $residual    = (float) ($asset->residual_value ?? 0);
+                    $depreciable = $purchase - $residual;
+                    $accumulated = max(0, round($purchase - $bookValue, 2));
+                    $pctUsed     = $depreciable > 0
+                        ? min(100, round($accumulated / $depreciable * 100, 1))
+                        : 0;
+                    $endDate     = $asset->depreciation_start_date && $asset->useful_life_years
+                        ? $asset->depreciation_start_date->addYears((int) $asset->useful_life_years)
+                        : null;
+                    $barClass    = $pctUsed >= 100 ? 'bg-danger' : ($pctUsed >= 75 ? 'bg-warning' : 'bg-success');
+                @endphp
+
+                {{-- KPIs --}}
+                <div class="row text-center mb-3">
+                    <div class="col-4">
+                        <div class="text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;">Valor en Libros</div>
+                        <div class="font-weight-bold" style="font-size:1rem;color:#059669;">
+                            $&nbsp;{{ number_format($bookValue, 0, '.', ',') }}
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;">Depr. Anual</div>
+                        <div class="font-weight-bold" style="font-size:1rem;color:#d97706;">
+                            $&nbsp;{{ number_format($asset->annual_depreciation, 0, '.', ',') }}
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;">Acumulada</div>
+                        <div class="font-weight-bold" style="font-size:1rem;color:#dc2626;">
+                            $&nbsp;{{ number_format($accumulated, 0, '.', ',') }}
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Barra de vida útil consumida --}}
+                <div class="d-flex justify-content-between small text-muted mb-1">
+                    <span>Vida útil consumida</span>
+                    <strong>{{ $pctUsed }}%</strong>
+                </div>
+                <div class="progress mb-3" style="height:8px;border-radius:6px;">
+                    <div class="progress-bar {{ $barClass }}"
+                         role="progressbar"
+                         style="width:{{ $pctUsed }}%;border-radius:6px;transition:width .6s ease;"
+                         aria-valuenow="{{ $pctUsed }}" aria-valuemin="0" aria-valuemax="100">
+                    </div>
+                </div>
+
+                {{-- Fechas y residual --}}
+                <dl class="row small mb-0">
+                    @if($asset->depreciation_start_date)
+                        <dt class="col-6 text-muted">Inicio depreciación:</dt>
+                        <dd class="col-6">{{ $asset->depreciation_start_date->format('d/m/Y') }}</dd>
+                    @endif
+                    @if($endDate)
+                        <dt class="col-6 text-muted">Fin vida útil:</dt>
+                        <dd class="col-6 {{ $endDate->isPast() ? 'text-danger font-weight-bold' : 'text-success' }}">
+                            {{ $endDate->format('d/m/Y') }}
+                            @if($endDate->isPast())
+                                <i class="fas fa-exclamation-circle ml-1" title="Vida útil vencida"></i>
+                            @endif
+                        </dd>
+                    @endif
+                    <dt class="col-6 text-muted">Valor residual:</dt>
+                    <dd class="col-6">$&nbsp;{{ number_format($residual, 0, '.', ',') }}</dd>
+                </dl>
+            </div>
+        </div>
+        @endif
+
     </div>
 
     {{-- ── Columna derecha: Estado + Acciones + Asignación ───────────── --}}
@@ -229,6 +310,11 @@
                             </a>
                         </dd>
                     </dl>
+                @elseif(in_array($asset->status?->name, ['Mantenimiento', 'En Garantía', 'En Garantia'], true))
+                    <p class="text-warning small mb-0">
+                        <i class="fas fa-tools mr-1"></i>
+                        Este activo está en {{ $asset->status?->name }}.
+                    </p>
                 @else
                     <p class="text-muted small mb-0">
                         <i class="fas fa-info-circle mr-1"></i> Este activo no está asignado actualmente.
@@ -275,12 +361,12 @@
                                 <i class="fas fa-exchange-alt mr-1"></i> Trasladar
                             </button>
 
-                            {{-- Disponible (si está en mantenimiento/garantía/bodega) --}}
-                            @if(in_array($asset->status?->name, ['Mantenimiento','En Garantía','En Bodega']))
-                                <form method="POST" action="{{ route('asset.transition.arrival', $asset) }}" class="d-inline">
+                            {{-- Disponible: cuando sale de mantenimiento o garantía --}}
+                            @if(in_array($asset->status?->name, ['Mantenimiento', 'En Garantía', 'En Garantia'], true))
+                                <form method="POST" action="{{ route('asset.transition.available', $asset) }}" class="d-inline">
                                     @csrf
                                     <button class="btn btn-sm btn-success">
-                                        <i class="fas fa-check mr-1"></i> Marcar Disponible
+                                        <i class="fas fa-check mr-1"></i> Disponible
                                     </button>
                                 </form>
                             @endif

@@ -20,16 +20,14 @@
                 @if($assignment->status === 'activa')
                     {{-- Solo Acta TI — módulo Tecnología --}}
                     @if(!empty($actaTi))
-                        <a href="{{ route('actas.show', $actaTi) }}" class="btn btn-sm mr-1"
-                           style="background:#0f766e;color:#fff;border:none;">
+                        <a href="{{ route('actas.show', $actaTi) }}" class="btn btn-sm btn-info mr-1">
                             <i class="fas fa-file-signature mr-1"></i> Ver Acta TI
                         </a>
                     @else
                         <form method="POST" action="{{ route('actas.generate', $assignment) }}" class="d-inline">
                             @csrf
                             <input type="hidden" name="category" value="TI">
-                            <button type="submit" class="btn btn-sm mr-1"
-                                    style="background:#0f766e;color:#fff;border:none;">
+                            <button type="submit" class="btn btn-sm btn-info mr-1">
                                 <i class="fas fa-file-signature mr-1"></i> Generar Acta TI
                             </button>
                         </form>

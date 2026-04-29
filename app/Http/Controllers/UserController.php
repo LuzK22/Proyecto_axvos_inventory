@@ -2,25 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreUserRequest;
+use App\Http\Requests\UpdateUserRequest;
 use App\Models\Branch;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class UserController extends Controller
 {
     /*
     |--------------------------------------------------------------------------
-    | GESTIÓN DE USUARIOS — CRUD completo
+    | GESTION DE USUARIOS  CRUD completo
     |--------------------------------------------------------------------------
     */
 
-    /**
-     * Listado de usuarios con búsqueda y filtro por rol.
-     */
     public function index(Request $request)
     {
         $query = User::with(['roles', 'branch'])->orderBy('name');
@@ -39,140 +38,96 @@ class UserController extends Controller
         }
 
         $users    = $query->paginate(20)->withQueryString();
-        $roles    = Role::orderBy('name')->get();
+        $roles    = Role::where('guard_name', 'web')->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
 
         return view('users.index', compact('users', 'roles', 'branches'));
     }
 
-    /**
-     * Formulario para crear usuario.
-     */
     public function create()
     {
-        $roles    = Role::orderBy('name')->get();
+        $roles    = Role::where('guard_name', 'web')->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
         return view('users.create', compact('roles', 'branches'));
     }
 
     /**
-     * Almacenar nuevo usuario.
+     * Crea el usuario y le asigna el rol de forma atomica.
+     *
+     * Clave del fix: todo sucede dentro de DB::transaction. Si assignRole falla
+     * o el pivot model_has_roles no queda escrito, la creacion del usuario se
+     * revierte. Asi nunca existe un User "huerfano" sin rol.
      */
-    public function store(Request $request)
+    public function store(StoreUserRequest $request)
     {
-        // Auto-set username from email prefix if not provided
-        if (empty($request->username) && $request->filled('email')) {
-            $request->merge(['username' => explode('@', $request->email)[0]]);
-        }
+        $data = $request->validated();
 
-        $request->validate([
-            'name'      => ['required', 'string', 'max:255'],
-            'email'     => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'username'  => ['required', 'string', 'max:60', 'alpha_dash', 'unique:users,username'],
-            'role'      => ['required', 'exists:roles,name'],
-            'branch_id' => ['nullable', 'exists:branches,id'],
-            'password'  => [
-                'required', 'confirmed',
-                Password::min(10)->mixedCase()->numbers()->symbols(),
-            ],
-        ], [
-            'name.required'     => 'El nombre es obligatorio.',
-            'email.unique'      => 'Este correo ya está registrado.',
-            'username.unique'   => 'Este nombre de usuario ya está en uso.',
-            'role.exists'       => 'El rol seleccionado no existe.',
-            'password.required' => 'La contraseña es obligatoria.',
-        ]);
+        $user = DB::transaction(function () use ($data) {
+            $user = User::create([
+                'name'                => $data['name'],
+                'email'               => $data['email'],
+                'username'            => $data['username'],
+                'password'            => Hash::make($data['password']),
+                'branch_id'           => $data['branch_id'] ?? null,
+                'email_verified_at'   => now(),
+                'password_changed_at' => now(),
+            ]);
 
-        $user = User::create([
-            'name'               => $request->name,
-            'email'              => $request->email,
-            'username'           => $request->username,
-            'password'           => Hash::make($request->password),
-            'branch_id'          => $request->branch_id,
-            'email_verified_at'  => now(),
-            'password_changed_at'=> now(),
-        ]);
+            $this->syncUserRole($user, $data['role']);
 
-        $user->assignRole($request->role);
+            return $user;
+        });
 
         activity()
             ->causedBy(auth()->user())
             ->performedOn($user)
             ->withProperties([
-                'rol'      => $request->role,
+                'rol'      => $request->validated('role'),
                 'email'    => $user->email,
                 'sucursal' => $user->branch?->name,
             ])
-            ->log("Usuario '{$user->name}' creado con rol {$request->role}");
+            ->log("Usuario '{$user->name}' creado con rol " . $request->validated('role'));
 
         return redirect()->route('users.index')
             ->with('success', "Usuario '{$user->name}' creado correctamente.");
     }
 
-    /**
-     * Formulario de edición.
-     */
     public function edit(User $user)
     {
-        $roles    = Role::orderBy('name')->get();
+        $roles    = Role::where('guard_name', 'web')->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
         return view('users.edit', compact('user', 'roles', 'branches'));
     }
 
-    /**
-     * Actualizar usuario.
-     */
-    public function update(Request $request, User $user)
+    public function update(UpdateUserRequest $request, User $user)
     {
-        // Auto-set username from email prefix if not provided
-        if (empty($request->username) && $request->filled('email')) {
-            $request->merge(['username' => explode('@', $request->email)[0]]);
-        }
-
-        $rules = [
-            'name'      => ['required', 'string', 'max:255'],
-            'email'     => ['required', 'string', 'email', 'max:255', "unique:users,email,{$user->id}"],
-            'username'  => ['required', 'string', 'max:60', 'alpha_dash', "unique:users,username,{$user->id}"],
-            'role'      => ['required', 'exists:roles,name'],
-            'branch_id' => ['nullable', 'exists:branches,id'],
-        ];
-
-        if ($request->filled('password')) {
-            $rules['password'] = [
-                'required', 'confirmed',
-                Password::min(10)->mixedCase()->numbers()->symbols(),
-            ];
-        }
-
-        $request->validate($rules, [
-            'name.required'   => 'El nombre es obligatorio.',
-            'email.unique'    => 'Este correo ya está registrado.',
-            'username.unique' => 'Este nombre de usuario ya está en uso.',
-            'role.exists'     => 'El rol seleccionado no existe.',
-        ]);
-
-        $data = [
-            'name'      => $request->name,
-            'email'     => $request->email,
-            'username'  => $request->username,
-            'branch_id' => $request->branch_id,
-        ];
-
-        if ($request->filled('password')) {
-            $data['password']           = Hash::make($request->password);
-            $data['password_changed_at'] = now();
-        }
-
+        $data = $request->validated();
         $rolAnterior = $user->roles->first()?->name ?? 'Sin rol';
-        $user->update($data);
-        $user->syncRoles([$request->role]);
+
+        DB::transaction(function () use ($user, $data) {
+            $fields = [
+                'name'      => $data['name'],
+                'email'     => $data['email'],
+                'username'  => $data['username'],
+                'branch_id' => $data['branch_id'] ?? null,
+            ];
+
+            if (!empty($data['password'])) {
+                $fields['password']            = Hash::make($data['password']);
+                $fields['password_changed_at'] = now();
+            }
+
+            $user->update($fields);
+
+            $this->syncUserRole($user, $data['role']);
+        });
 
         $props = ['email' => $user->email];
-        if ($rolAnterior !== $request->role) {
+        if ($rolAnterior !== $data['role']) {
             $props['rol_anterior'] = $rolAnterior;
-            $props['rol_nuevo']    = $request->role;
+            $props['rol_nuevo']    = $data['role'];
         }
-        if ($request->filled('password')) {
+        if (!empty($data['password'])) {
             $props['password_cambiada'] = true;
         }
 
@@ -181,8 +136,8 @@ class UserController extends Controller
             ->performedOn($user)
             ->withProperties($props)
             ->log(
-                $rolAnterior !== $request->role
-                    ? "Rol de '{$user->name}' cambiado: {$rolAnterior} → {$request->role}"
+                $rolAnterior !== $data['role']
+                    ? "Rol de '{$user->name}' cambiado: {$rolAnterior} -> {$data['role']}"
                     : "Usuario '{$user->name}' actualizado"
             );
 
@@ -191,17 +146,14 @@ class UserController extends Controller
     }
 
     /**
-     * Revocar todas las sesiones activas de un usuario.
-     * Útil para cerrar el acceso de un empleado suspendido de inmediato.
+     * Revoca todas las sesiones activas del usuario.
      */
     public function revokeAllSessions(User $user)
     {
-        // Impedir que alguien revoque su propia sesión activa desde aquí
         if ($user->id === auth()->id()) {
-            return back()->with('error', 'Usa "Cerrar sesión" para terminar tu propia sesión.');
+            return back()->with('error', 'Usa "Cerrar sesion" para terminar tu propia sesion.');
         }
 
-        // Elimina todas las filas de sessions para este usuario (driver: database)
         DB::table('sessions')->where('user_id', $user->id)->delete();
 
         activity()
@@ -213,10 +165,6 @@ class UserController extends Controller
         return back()->with('success', "Todas las sesiones de '{$user->name}' han sido cerradas.");
     }
 
-    /**
-     * Desbloquea manualmente una cuenta bloqueada por intentos fallidos.
-     * Solo Admin puede realizar esta acción.
-     */
     public function unlock(User $user)
     {
         $user->unlock();
@@ -229,21 +177,16 @@ class UserController extends Controller
         return back()->with('success', "La cuenta de '{$user->name}' ha sido desbloqueada.");
     }
 
-    /**
-     * Eliminar usuario.
-     */
     public function destroy(User $user)
     {
-        // Prevent deleting self
         if ($user->id === auth()->id()) {
             return back()->withErrors(['No puedes eliminar tu propia cuenta.']);
         }
 
-        // Prevent deleting last Admin
         if ($user->hasRole('Admin')) {
             $adminCount = User::role('Admin')->count();
             if ($adminCount <= 1) {
-                return back()->withErrors(['No puedes eliminar el último administrador del sistema.']);
+                return back()->withErrors(['No puedes eliminar el ultimo administrador del sistema.']);
             }
         }
 
@@ -252,5 +195,41 @@ class UserController extends Controller
 
         return redirect()->route('users.index')
             ->with('success', "Usuario '{$name}' eliminado.");
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | HELPERS privados
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Sincroniza el rol del usuario de forma robusta.
+     *
+     *  - Resuelve el rol por nombre+guard (evita asignar un rol de otro guard).
+     *  - Usa syncRoles (reemplaza roles existentes por exactamente uno).
+     *  - Limpia el cache de permisos de Spatie para que el middleware vea el cambio
+     *    en el siguiente request sin esperar a TTL.
+     *  - Verifica el pivot model_has_roles. Si no quedo, lanza excepcion y la
+     *    transaccion de arriba hace rollback.
+     */
+    private function syncUserRole(User $user, string $roleName): void
+    {
+        $role = Role::where('name', $roleName)
+            ->where('guard_name', 'web')
+            ->firstOrFail();
+
+        $user->syncRoles([$role]);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $user->unsetRelation('roles')->load('roles');
+
+        if (!$user->hasRole($role->name)) {
+            throw new \RuntimeException(
+                "No se pudo asignar el rol '{$role->name}' al usuario '{$user->username}'. " .
+                'Revisa guards y cache de Spatie.'
+            );
+        }
     }
 }

@@ -2,7 +2,13 @@
 
 namespace App\Providers;
 
+use App\Events\AccountLocked;
+use App\Events\ActaStatusChanged;
+use App\Events\AssignmentCreated;
 use App\Listeners\LogAuthEvent;
+use App\Listeners\SendAccountLockedNotification;
+use App\Listeners\SendActaStatusNotification;
+use App\Listeners\SendAssignmentNotification;
 use App\Models\Asset;
 use App\Models\DeletionRequest;
 use App\Policies\AssetPolicy;
@@ -10,8 +16,10 @@ use App\Policies\DeletionRequestPolicy;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 
@@ -28,11 +36,56 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Asset::class, AssetPolicy::class);
         Gate::policy(DeletionRequest::class, DeletionRequestPolicy::class);
 
+        // ── Rate limiters nombrados ────────────────────────────────────
+        // Phase 3. Se aplican via middleware 'throttle:<nombre>' en routes/web.php.
+        // Razon: los endpoints de IA llaman a una API paga y son vector de abuso
+        // (flood, scraping, prompt stuffing). Limite por usuario autenticado.
+        RateLimiter::for('ai', function ($request) {
+            $userId = optional($request->user())->id ?: $request->ip();
+            return [
+                Limit::perMinute(15)->by('ai:min:' . $userId),
+                Limit::perDay(300)->by('ai:day:' . $userId),
+            ];
+        });
+
+        // Escrituras (POST/PUT/PATCH/DELETE) sobre activos, asignaciones, prestamos,
+        // actas, devoluciones. Razon: bloquear scripts que generen records masivos o
+        // intenten exhaustion (codigo correlativo, FK contention) en bursts.
+        // Identificador: usuario autenticado, fallback a IP.
+        RateLimiter::for('writes', function ($request) {
+            $userId = optional($request->user())->id ?: $request->ip();
+            return [
+                Limit::perMinute(60)->by('writes:min:' . $userId),
+                Limit::perHour(600)->by('writes:hour:' . $userId),
+            ];
+        });
+
+        // Endpoints sensibles de admin (backup, settings, eliminacion fisica de
+        // registros). Limite estricto: pocas operaciones por minuto bastan.
+        RateLimiter::for('admin-sensitive', function ($request) {
+            $userId = optional($request->user())->id ?: $request->ip();
+            return Limit::perMinute(10)->by('admin:min:' . $userId);
+        });
+
+        // Login: prevenir brute force. Identificador combina IP + email enviado.
+        RateLimiter::for('login', function ($request) {
+            $email = (string) $request->input('email', '');
+            return [
+                Limit::perMinute(5)->by('login:' . $request->ip()),
+                Limit::perMinute(5)->by('login:' . strtolower($email) . '|' . $request->ip()),
+            ];
+        });
+
         // ── Listeners de autenticación (log de acceso) ─────────────────
         $listener = new LogAuthEvent();
         Event::listen(Login::class,  fn($e) => $listener->handleLogin($e));
         Event::listen(Logout::class, fn($e) => $listener->handleLogout($e));
         Event::listen(Failed::class, fn($e) => $listener->handleFailed($e));
+
+        // ── Eventos de negocio AXVOS ────────────────────────────────────
+        Event::listen(AccountLocked::class,    SendAccountLockedNotification::class);
+        Event::listen(AssignmentCreated::class, SendAssignmentNotification::class);
+        Event::listen(ActaStatusChanged::class, SendActaStatusNotification::class);
 
         // ── Logo dinámico desde Configuración ─────────────────────────
         // Si la empresa subió su logo en Administración → Configuración,

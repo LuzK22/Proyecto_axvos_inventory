@@ -2,28 +2,38 @@
 @section('title', 'Solicitudes de Baja — ' . $category)
 
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <div>
-        <h1 class="m-0 text-dark">
-            <i class="fas fa-ban mr-2 text-danger"></i>
-            Solicitudes de Baja — {{ $category === 'TI' ? 'Tecnología' : 'Otros Activos' }}
-            @if($pendingCount > 0)
-                <span class="badge badge-danger ml-1">{{ $pendingCount }} pendiente(s)</span>
-            @endif
-        </h1>
-        <small class="text-muted">Historial de solicitudes de desincorporación de activos</small>
-        <small class="text-muted d-block">Este modulo corresponde solo a bajas (no incluye historial de asignaciones).</small>
+<div class="d-flex justify-content-between align-items-center flex-wrap" style="gap:8px;">
+    <div class="d-flex align-items-center" style="gap:12px;">
+        <div style="width:40px;height:40px;border-radius:9px;background:rgba(220,38,38,.08);border:1.5px solid rgba(220,38,38,.2);display:flex;align-items:center;justify-content:center;color:#dc2626;font-size:1.1rem;flex-shrink:0;">
+            <i class="fas fa-ban"></i>
+        </div>
+        <div>
+            <h1 class="m-0" style="font-size:1.1rem;font-weight:800;color:var(--ax-text,#1e293b);line-height:1.1;">
+                Solicitudes de Baja — {{ $category === 'TI' ? 'Tecnología' : 'Otros Activos' }}
+                @if($pendingCount > 0)
+                    <span style="display:inline-flex;align-items:center;gap:3px;padding:1px 8px;background:#dc2626;color:#fff;border-radius:20px;font-size:.63rem;font-weight:700;vertical-align:middle;margin-left:4px;">
+                        {{ $pendingCount }} pendiente(s)
+                    </span>
+                @endif
+            </h1>
+            <p style="font-size:.72rem;color:var(--ax-text-2,#64748b);margin:1px 0 0;">
+                Bajas y desincorporaciones — no incluye historial de asignaciones
+            </p>
+        </div>
     </div>
-    <div>
+    <div class="d-flex align-items-center" style="gap:6px;">
         @can($category === 'TI' ? 'tech.assets.disposal.request' : 'assets.disposal.request')
         <a href="{{ route($category === 'TI' ? 'tech.disposals.create' : 'assets.disposals.create') }}"
-           class="btn btn-danger btn-sm mr-2">
-            <i class="fas fa-plus mr-1"></i> Nueva Solicitud
+           style="display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:20px;background:#dc2626;color:#fff;font-size:.74rem;font-weight:700;text-decoration:none;border:none;transition:all .15s;"
+           onmouseover="this.style.background='#b91c1c'" onmouseout="this.style.background='#dc2626'">
+            <i class="fas fa-plus"></i> Nueva Solicitud
         </a>
         @endcan
         <a href="{{ route($category === 'TI' ? 'tech.disposals.hub' : 'assets.disposals.hub') }}"
-           class="btn btn-secondary btn-sm">
-            <i class="fas fa-arrow-left mr-1"></i> Volver
+           style="display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:20px;background:var(--ax-surface,#fff);color:var(--ax-text-2,#64748b);font-size:.74rem;font-weight:600;text-decoration:none;border:1.5px solid var(--ax-border,#e2e8f0);transition:all .15s;"
+           onmouseover="this.style.borderColor='var(--ax-p,#00b4d8)';this.style.color='var(--ax-p,#00b4d8)'"
+           onmouseout="this.style.borderColor='var(--ax-border,#e2e8f0)';this.style.color='var(--ax-text-2,#64748b)'">
+            <i class="fas fa-arrow-left"></i> Volver
         </a>
     </div>
 </div>
@@ -32,38 +42,44 @@
 @section('content')
 @include('partials._alerts')
 
-{{-- Filtros de estado --}}
-<div class="mb-3">
-    <div class="btn-group">
+{{-- Filtros de estado AXVOS-style --}}
+<div class="mb-3 d-flex align-items-center flex-wrap" style="gap:6px;">
+    <div class="d-flex" style="gap:4px;background:var(--ax-surface,#fff);padding:4px;border-radius:24px;border:1px solid var(--ax-border,#e2e8f0);box-shadow:0 1px 3px rgba(0,0,0,.04);">
         <a href="{{ route($selfRoute, ['filter'=>'pending']) }}"
-           class="btn btn-sm {{ $filter==='pending' ? 'btn-warning' : 'btn-outline-warning' }}">
-            <i class="fas fa-clock mr-1"></i> Pendientes
-            @if($pendingCount > 0)<span class="badge badge-light ml-1">{{ $pendingCount }}</span>@endif
+           style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:20px;font-size:.72rem;font-weight:600;text-decoration:none;transition:all .14s;
+                  {{ $filter==='pending' ? 'background:#d97706;color:#fff;' : 'color:#d97706;background:transparent;' }}">
+            <i class="fas fa-clock"></i> Pendientes
+            @if($pendingCount > 0)
+            <span style="background:rgba(255,255,255,.3);border-radius:10px;padding:0 5px;font-size:.65rem;">{{ $pendingCount }}</span>
+            @endif
         </a>
         <a href="{{ route($selfRoute, ['filter'=>'approved']) }}"
-           class="btn btn-sm {{ $filter==='approved' ? 'btn-success' : 'btn-outline-success' }}">
-            <i class="fas fa-check mr-1"></i> Aprobadas
+           style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:20px;font-size:.72rem;font-weight:600;text-decoration:none;transition:all .14s;
+                  {{ $filter==='approved' ? 'background:#16a34a;color:#fff;' : 'color:#16a34a;background:transparent;' }}">
+            <i class="fas fa-check"></i> Aprobadas
         </a>
         <a href="{{ route($selfRoute, ['filter'=>'rejected']) }}"
-           class="btn btn-sm {{ $filter==='rejected' ? 'btn-danger' : 'btn-outline-danger' }}">
-            <i class="fas fa-times mr-1"></i> Rechazadas
+           style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:20px;font-size:.72rem;font-weight:600;text-decoration:none;transition:all .14s;
+                  {{ $filter==='rejected' ? 'background:#dc2626;color:#fff;' : 'color:#dc2626;background:transparent;' }}">
+            <i class="fas fa-times"></i> Rechazadas
         </a>
         <a href="{{ route($selfRoute, ['filter'=>'all']) }}"
-           class="btn btn-sm {{ $filter==='all' ? 'btn-secondary' : 'btn-outline-secondary' }}">
+           style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:20px;font-size:.72rem;font-weight:600;text-decoration:none;transition:all .14s;
+                  {{ $filter==='all' ? 'background:var(--ax-text-2,#64748b);color:#fff;' : 'color:var(--ax-text-2,#64748b);background:transparent;' }}">
             Todas
         </a>
     </div>
     @can('assets.approve.deletion')
     <a href="{{ route('deletion-requests.index', ['filter'=>'pending']) }}"
-       class="btn btn-sm btn-outline-primary ml-2">
-        <i class="fas fa-user-shield mr-1"></i> Vista Aprobador
+       style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:20px;background:var(--ax-surface,#fff);color:var(--ax-p,#00b4d8);font-size:.72rem;font-weight:600;text-decoration:none;border:1.5px solid var(--ax-p-border,rgba(0,180,216,.25));transition:all .14s;">
+        <i class="fas fa-user-shield"></i> Vista Aprobador
     </a>
     @endcan
 </div>
 
-<div class="card shadow-sm">
-    <div class="card-body p-0">
-        <table class="table table-hover table-sm mb-0">
+<div style="background:var(--ax-surface,#fff);border:1px solid var(--ax-border,#e5e7eb);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden;">
+    <div class="p-0">
+        <table class="table table-hover table-sm mb-0" style="font-size:.78rem;">
             <thead class="thead-light">
                 <tr>
                     <th class="pl-3">Activo</th>
@@ -157,7 +173,9 @@
         </table>
     </div>
     @if($requests->hasPages())
-    <div class="card-footer">{{ $requests->links() }}</div>
+    <div style="padding:10px 14px;border-top:1px solid var(--ax-border,#e5e7eb);background:var(--ax-surface-2,#f8fafc);">
+        {{ $requests->links() }}
+    </div>
     @endif
 </div>
 
@@ -188,6 +206,10 @@
     </div>
 </div>
 @endcan
+@stop
+
+@section('css')
+@include('partials.hub-css')
 @stop
 
 @section('js')

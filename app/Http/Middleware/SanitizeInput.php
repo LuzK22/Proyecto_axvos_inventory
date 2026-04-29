@@ -35,7 +35,8 @@ class SanitizeInput
             if (is_array($value)) {
                 $this->sanitize($value);
             } elseif (is_string($value)) {
-                $value = strip_tags($value);
+                // trim primero para eliminar espacios accidentales, luego strip_tags
+                $value = strip_tags(trim($value));
             }
         }
     }

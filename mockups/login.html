@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AXVOS Inventory - Login Premium</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-dark: #0a0f1c;
+            --bg-darker: #050811;
+            --color-primary: #1e3a8a;
+            --color-secondary: #0f766e;
+            --color-secondary-light: #2dd4bf;
+            --color-accent: #7c3aed;
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255,255,255,0.1);
+            
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- LEFT SIDE (Branding) --- */
+        .split-left {
+            width: 50%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 80px;
+            background: var(--bg-darker);
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        /* Mesh Gradient Complex */
+        .split-left::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: 
+                radial-gradient(circle at 30% 70%, rgba(30, 58, 138, 0.4) 0%, transparent 40%),
+                radial-gradient(circle at 70% 30%, rgba(15, 118, 110, 0.3) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.2) 0%, transparent 50%);
+            filter: blur(60px);
+            z-index: -1;
+            animation: meshMove 20s infinite alternate linear;
+        }
+
+        /* Patrón Geométrico Animado */
+        .geometric-pattern {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                            linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: -1;
+            mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
+            -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
+            animation: patternPan 30s linear infinite;
+        }
+
+        @keyframes meshMove {
+            0% { transform: scale(1) rotate(0deg); }
+            100% { transform: scale(1.1) rotate(10deg); }
+        }
+
+        @keyframes patternPan {
+            from { background-position: 0 0; }
+            to { background-position: 40px 40px; }
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0); }
+        }
+
+        @keyframes logoGlow {
+            0% { box-shadow: 0 0 20px rgba(45, 212, 191, 0.2); }
+            50% { box-shadow: 0 0 40px rgba(45, 212, 191, 0.5), 0 0 20px rgba(124, 58, 237, 0.3); }
+            100% { box-shadow: 0 0 20px rgba(45, 212, 191, 0.2); }
+        }
+
+        .brand-content { max-width: 500px; animation: fadeInUp 1s ease-out; }
+
+        .logo-large { display: flex; align-items: center; gap: 20px; margin-bottom: 40px; }
+
+        .logo-icon-large {
+            width: 72px; height: 72px;
+            background: linear-gradient(135deg, var(--color-secondary-light), var(--color-primary));
+            border-radius: 20px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 2rem; color: white;
+            animation: logoGlow 4s infinite;
+        }
+
+        .logo-text-large {
+            font-size: 3rem; font-weight: 800; letter-spacing: 2px;
+            background: linear-gradient(to right, #fff, #94a3b8);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        .tagline { font-size: 2.5rem; font-weight: 700; line-height: 1.2; margin-bottom: 24px; color: white; }
+        .tagline span { color: var(--color-secondary-light); }
+
+        .description { font-size: 1.125rem; color: var(--text-muted); margin-bottom: 48px; line-height: 1.6; }
+
+        .features-list { display: flex; flex-direction: column; gap: 24px; }
+
+        .feature-item { display: flex; align-items: flex-start; gap: 16px; animation: float 6s infinite ease-in-out; }
+        .feature-item:nth-child(2) { animation-delay: 1s; }
+        .feature-item:nth-child(3) { animation-delay: 2s; }
+
+        .feature-icon {
+            width: 48px; height: 48px; border-radius: 12px;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.25rem; color: var(--color-secondary-light); flex-shrink: 0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .feature-text h4 { font-size: 1.125rem; font-weight: 600; margin-bottom: 4px; color: white; }
+        .feature-text p { font-size: 0.875rem; color: var(--text-muted); line-height: 1.4; }
+
+
+        /* --- RIGHT SIDE (Form) --- */
+        .split-right {
+            width: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            background: var(--bg-dark);
+            position: relative;
+        }
+
+        .login-card {
+            width: 100%; max-width: 440px;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 48px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            animation: fadeInUp 0.8s ease-out 0.2s backwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-header { text-align: center; margin-bottom: 40px; }
+        .form-title { font-size: 1.75rem; font-weight: 700; margin-bottom: 8px; color: white; }
+        .form-subtitle { font-size: 0.875rem; color: var(--text-muted); }
+
+        /* Floating Label Inputs */
+        .input-group { position: relative; margin-bottom: 24px; }
+        .input-group i.input-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); transition: var(--transition-smooth); font-size: 1.1rem; z-index: 2; }
+        
+        .toggle-password { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); cursor: pointer; transition: var(--transition-smooth); z-index: 2; background: none; border: none; font-size: 1rem; }
+        .toggle-password:hover { color: white; }
+
+        .form-input {
+            width: 100%;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px 16px 8px 48px; /* Padding top for floating label */
+            color: white; font-size: 1rem;
+            transition: var(--transition-smooth);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--color-secondary);
+            background: rgba(15, 118, 110, 0.05);
+            box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.1), inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .form-input:focus + .floating-label,
+        .form-input:not(:placeholder-shown) + .floating-label {
+            transform: translateY(-18px) scale(0.85);
+            color: var(--color-secondary-light);
+            font-weight: 600;
+        }
+
+        .form-input:focus ~ .input-icon { color: var(--color-secondary-light); }
+
+        .floating-label {
+            position: absolute;
+            left: 48px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 1rem;
+            pointer-events: none;
+            transition: var(--transition-smooth);
+            transform-origin: left top;
+            z-index: 1;
+        }
+
+        /* Opciones extra */
+        .form-options { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+
+        .checkbox-container { display: flex; align-items: center; gap: 8px; cursor: pointer; position: relative; user-select: none; }
+        .checkbox-container input { opacity: 0; position: absolute; cursor: pointer; }
+        .checkmark { width: 20px; height: 20px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 6px; display: flex; align-items: center; justify-content: center; transition: var(--transition-smooth); }
+        .checkbox-container:hover input ~ .checkmark { border-color: var(--color-secondary-light); }
+        .checkbox-container input:checked ~ .checkmark { background: var(--color-secondary); border-color: var(--color-secondary); }
+        .checkbox-container input:checked ~ .checkmark::after { content: '\f00c'; font-family: "Font Awesome 6 Free"; font-weight: 900; color: white; font-size: 0.7rem; }
+        .check-label { font-size: 0.875rem; color: var(--text-muted); transition: var(--transition-smooth); }
+        .checkbox-container input:checked ~ .check-label { color: white; }
+
+        .forgot-link { font-size: 0.875rem; color: var(--color-secondary-light); text-decoration: none; font-weight: 600; transition: var(--transition-smooth); }
+        .forgot-link:hover { color: white; text-decoration: underline; }
+
+        /* Botón Login */
+        .btn-submit {
+            width: 100%;
+            padding: 16px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, var(--color-secondary), var(--color-primary));
+            color: white; font-size: 1rem; font-weight: 600; letter-spacing: 0.5px;
+            cursor: pointer; transition: var(--transition-smooth);
+            box-shadow: 0 10px 20px rgba(15, 118, 110, 0.3);
+            position: relative; overflow: hidden;
+            display: flex; justify-content: center; align-items: center; gap: 8px;
+        }
+
+        .btn-submit:hover { transform: translateY(-3px); box-shadow: 0 15px 30px rgba(15, 118, 110, 0.5); }
+        .btn-submit:active { transform: translateY(0); }
+        
+        .btn-submit::after {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent);
+            transform: skewX(-20deg); transition: 0.5s;
+        }
+        .btn-submit:hover::after { left: 150%; }
+
+        /* SSO & Support */
+        .divider { display: flex; align-items: center; text-align: center; margin: 32px 0; color: var(--text-muted); font-size: 0.875rem; }
+        .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid var(--border-color); }
+        .divider::before { margin-right: 16px; }
+        .divider::after { margin-left: 16px; }
+
+        .sso-btn {
+            width: 100%; padding: 14px; border-radius: 12px; background: transparent;
+            border: 1px solid var(--border-color); color: white; font-size: 0.875rem; font-weight: 600;
+            cursor: pointer; transition: var(--transition-smooth);
+            display: flex; justify-content: center; align-items: center; gap: 12px;
+        }
+
+        .sso-btn:hover { background: rgba(255,255,255,0.05); border-color: white; }
+
+        .support-text { text-align: center; margin-top: 32px; font-size: 0.75rem; color: var(--text-muted); }
+        .support-text a { color: var(--color-secondary-light); text-decoration: none; }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            body { flex-direction: column; overflow: auto; }
+            .split-left, .split-right { width: 100%; }
+            .split-left { padding: 60px 20px; align-items: center; text-align: center; min-height: 100vh; }
+            .feature-item { flex-direction: column; align-items: center; text-align: center; }
+            .split-right { padding: 40px 20px; min-height: 100vh; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Lado Izquierdo: Branding Premium -->
+    <div class="split-left">
+        <div class="geometric-pattern"></div>
+        <div class="brand-content">
+            
+            <div class="logo-large">
+                <div class="logo-icon-large">X</div>
+                <div class="logo-text-large">AXVOS</div>
+            </div>
+
+            <h1 class="tagline">La evolución de tu <span>Inventario TI</span></h1>
+            <p class="description">Plataforma premium para la gestión, trazabilidad y control absoluto de los recursos tecnológicos de tu organización.</p>
+
+            <div class="features-list">
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fa-solid fa-microchip"></i></div>
+                    <div class="feature-text">
+                        <h4>Inventario Inteligente</h4>
+                        <p>Clasificación automatizada, alertas de garantía y ciclo de vida de cada componente.</p>
+                    </div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fa-solid fa-chart-pie"></i></div>
+                    <div class="feature-text">
+                        <h4>Control Total en Tiempo Real</h4>
+                        <p>Métricas avanzadas, reportes dinámicos y seguimiento de asignaciones por colaborador.</p>
+                    </div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fa-solid fa-shield-halved"></i></div>
+                    <div class="feature-text">
+                        <h4>Seguridad Empresarial</h4>
+                        <p>Auditoría de cambios, firmas digitales en actas y encriptación de datos sensibles.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Lado Derecho: Formulario Login -->
+    <div class="split-right">
+        
+        <div class="login-card">
+            
+            <div class="form-header">
+                <h2 class="form-title">Iniciar Sesión</h2>
+                <p class="form-subtitle">Ingresa tus credenciales corporativas</p>
+            </div>
+
+            <form action="dashboard.html" method="GET">
+                
+                <div class="input-group">
+                    <input type="text" id="username" class="form-input" placeholder=" " required autocomplete="username">
+                    <label for="username" class="floating-label">Usuario o Email</label>
+                    <i class="fa-solid fa-user input-icon"></i>
+                </div>
+
+                <div class="input-group">
+                    <input type="password" id="password" class="form-input" placeholder=" " required autocomplete="current-password">
+                    <label for="password" class="floating-label">Contraseña</label>
+                    <i class="fa-solid fa-lock input-icon"></i>
+                    <button type="button" class="toggle-password" id="togglePassword">
+                        <i class="fa-solid fa-eye" id="eyeIcon"></i>
+                    </button>
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-container">
+                        <input type="checkbox" checked>
+                        <span class="checkmark"></span>
+                        <span class="check-label">Recordarme</span>
+                    </label>
+                    <a href="#" class="forgot-link">¿Olvidó su contraseña?</a>
+                </div>
+
+                <button type="submit" class="btn-submit">
+                    Ingresar a AXVOS <i class="fa-solid fa-arrow-right"></i>
+                </button>
+
+            </form>
+
+            <div class="divider">o continuar con</div>
+
+            <button class="sso-btn">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/4/44/Microsoft_logo.svg" width="16" alt="Microsoft">
+                Microsoft Entra ID (SSO)
+            </button>
+
+            <p class="support-text">
+                ¿Problemas para acceder? Contacta a <a href="#">Soporte TI</a>
+            </p>
+
+        </div>
+
+    </div>
+
+    <script>
+        // Toggle Password Visibility
+        const togglePassword = document.getElementById('togglePassword');
+        const passwordInput = document.getElementById('password');
+        const eyeIcon = document.getElementById('eyeIcon');
+
+        togglePassword.addEventListener('click', function () {
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+            
+            if (type === 'text') {
+                eyeIcon.classList.remove('fa-eye');
+                eyeIcon.classList.add('fa-eye-slash');
+            } else {
+                eyeIcon.classList.remove('fa-eye-slash');
+                eyeIcon.classList.add('fa-eye');
+            }
+        });
+    </script>
+</body>
+</html>

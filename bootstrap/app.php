@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // Middlewares propios
             'require.2fa'         => \App\Http\Middleware\RequiresTwoFactor::class,
             'require.consent'     => \App\Http\Middleware\RequiresConsent::class,
+            'check.password'      => \App\Http\Middleware\CheckPasswordExpiry::class,
             // Spatie Laravel Permission — OBLIGATORIO en Laravel 12 (sin Kernel.php)
             'role'                => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission'          => \Spatie\Permission\Middleware\PermissionMiddleware::class,

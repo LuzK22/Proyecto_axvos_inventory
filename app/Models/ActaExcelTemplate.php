@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
@@ -105,7 +106,7 @@ class ActaExcelTemplate extends Model
      */
     public function scanXlsxPlaceholders(): array
     {
-        $fullPath = storage_path('app/' . $this->file_path);
+        $fullPath = Storage::disk(config('filesystems.default'))->path($this->file_path);
         if (!file_exists($fullPath)) {
             return [];
         }
@@ -174,7 +175,7 @@ class ActaExcelTemplate extends Model
             return [];
         }
 
-        $fullPath = storage_path('app/' . $this->file_path);
+        $fullPath = Storage::disk(config('filesystems.default'))->path($this->file_path);
         if (!file_exists($fullPath)) {
             return [];
         }

@@ -107,7 +107,9 @@ class PermissionsSeeder extends Seeder
             'branches.manage',
             'categories.manage',
             'statuses.manage',
+            'providers.manage',
             'admin.settings',
+            'admin.backup.manage',   // Phase 2: ejecutar/descargar/borrar backups
 
             /*
             |------------------------------------------------------------------

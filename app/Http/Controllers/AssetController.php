@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\DeletionRequest;
 use App\Models\Assignment;
 use App\Models\Loan;
+use App\Models\Provider;
 use App\Models\Status;
 use Illuminate\Http\Request;
 
@@ -31,9 +32,15 @@ class AssetController extends Controller
             'purchase_value'   => 'nullable|numeric|min:0',
             'purchase_date'    => 'nullable|date|before_or_equal:today',
             'provider_name'    => 'nullable|string|max:200',
+            'provider_id'      => 'nullable|exists:providers,id',
             'branch_id'        => 'required|exists:branches,id',
             'observations'     => 'nullable|string|max:2000',
         ];
+    }
+
+    private function activeProviders()
+    {
+        return Provider::where('is_active', true)->orderBy('name')->get();
     }
 
     /* =========================================================
@@ -118,8 +125,9 @@ class AssetController extends Controller
     {
         $types    = AssetType::where('category', 'TI')->where('active', true)->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
+        $providers = $this->activeProviders();
 
-        return view('tech.assets.create', compact('types', 'branches'));
+        return view('tech.assets.create', compact('types', 'branches', 'providers'));
     }
 
     /* =========================================================
@@ -145,7 +153,8 @@ class AssetController extends Controller
         }
 
         $internalCode    = $type->generateAssetCode($lastNumber + 1);
-        $availableStatus = Status::where('name', 'Disponible')->firstOrFail();
+        $availableStatus = Status::resolve('Disponible');
+        $provider = $request->filled('provider_id') ? Provider::find($request->provider_id) : null;
 
         $asset = Asset::create([
             'internal_code'    => $internalCode,
@@ -160,7 +169,8 @@ class AssetController extends Controller
             'property_type'    => $request->property_type,
             'purchase_value'   => $request->purchase_value,
             'purchase_date'    => $request->purchase_date,
-            'provider_name'    => $request->provider_name,
+            'provider_id'      => $provider?->id,
+            'provider_name'    => $provider?->name ?? $request->provider_name,
             'status_id'        => $availableStatus->id,
             'branch_id'        => $request->branch_id,
             'observations'     => $request->observations,
@@ -183,8 +193,9 @@ class AssetController extends Controller
     {
         $types    = AssetType::where('category', 'TI')->where('active', true)->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
+        $providers = $this->activeProviders();
 
-        return view('tech.assets.edit', compact('asset', 'types', 'branches'));
+        return view('tech.assets.edit', compact('asset', 'types', 'branches', 'providers'));
     }
 
     /* =========================================================
@@ -194,6 +205,7 @@ class AssetController extends Controller
     {
         // Pasamos el ID para que la validación de unique ignore el propio registro
         $request->validate($this->validationRules($asset->id));
+        $provider = $request->filled('provider_id') ? Provider::find($request->provider_id) : null;
 
         $asset->update([
             'asset_type_id'    => $request->asset_type_id,
@@ -207,7 +219,8 @@ class AssetController extends Controller
             'property_type'    => $request->property_type,
             'purchase_value'   => $request->purchase_value,
             'purchase_date'    => $request->purchase_date,
-            'provider_name'    => $request->provider_name,
+            'provider_id'      => $provider?->id,
+            'provider_name'    => $provider?->name ?? $request->provider_name,
             'branch_id'        => $request->branch_id,
             'observations'     => $request->observations,
             'updated_by'       => auth()->id(),
@@ -364,8 +377,9 @@ class AssetController extends Controller
         $types    = AssetType::where('category', 'OTRO')->where('active', true)
                         ->orderBy('subcategory')->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
+        $providers = $this->activeProviders();
 
-        return view('assets.create', compact('types', 'branches'));
+        return view('assets.create', compact('types', 'branches', 'providers'));
     }
 
     /* =========================================================
@@ -395,7 +409,8 @@ class AssetController extends Controller
         }
 
         $internalCode    = $type->generateAssetCode($lastNumber + 1);
-        $availableStatus = Status::where('name', 'Disponible')->firstOrFail();
+        $availableStatus = Status::resolve('Disponible');
+        $provider = $request->filled('provider_id') ? Provider::find($request->provider_id) : null;
 
         $asset = Asset::create([
             'internal_code'    => $internalCode,
@@ -410,7 +425,8 @@ class AssetController extends Controller
             'property_type'    => $request->property_type,
             'purchase_value'   => $request->purchase_value,
             'purchase_date'    => $request->purchase_date,
-            'provider_name'    => $request->provider_name,
+            'provider_id'      => $provider?->id,
+            'provider_name'    => $provider?->name ?? $request->provider_name,
             'status_id'        => $availableStatus->id,
             'branch_id'        => $request->branch_id,
             'observations'     => $request->observations,
@@ -470,8 +486,9 @@ class AssetController extends Controller
         $types    = AssetType::where('category', 'OTRO')->where('active', true)
                         ->orderBy('subcategory')->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
+        $providers = $this->activeProviders();
 
-        return view('assets.edit', compact('asset', 'types', 'branches'));
+        return view('assets.edit', compact('asset', 'types', 'branches', 'providers'));
     }
 
     /* =========================================================
@@ -485,6 +502,7 @@ class AssetController extends Controller
         $rules['serial'] = 'nullable|string|max:100|unique:assets,serial,' . $asset->id;
 
         $request->validate($rules);
+        $provider = $request->filled('provider_id') ? Provider::find($request->provider_id) : null;
 
         $asset->update([
             'asset_type_id'    => $request->asset_type_id,
@@ -498,7 +516,8 @@ class AssetController extends Controller
             'property_type'    => $request->property_type,
             'purchase_value'   => $request->purchase_value,
             'purchase_date'    => $request->purchase_date,
-            'provider_name'    => $request->provider_name,
+            'provider_id'      => $provider?->id,
+            'provider_name'    => $provider?->name ?? $request->provider_name,
             'branch_id'        => $request->branch_id,
             'observations'     => $request->observations,
             'updated_by'       => auth()->id(),

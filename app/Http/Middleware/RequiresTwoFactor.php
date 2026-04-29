@@ -72,7 +72,9 @@ class RequiresTwoFactor
         }
 
         // ── 6. 2FA configurado, sesión no verificada ──────────────────────────
-        if (!session('2fa_verified')) {
+        // La clave 2fa_verified_for vincula la verificación al ID del usuario actual.
+        // Evita que un session-fixation ataque pase el check con '2fa_verified = true'.
+        if (session('2fa_verified_for') !== $user->id) {
             return redirect()->route('2fa.verify')
                 ->with('info', 'Ingresa tu código de autenticación para continuar.');
         }

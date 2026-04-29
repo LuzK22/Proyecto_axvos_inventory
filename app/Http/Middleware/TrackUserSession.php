@@ -21,16 +21,26 @@ class TrackUserSession
         if ($request->user() && $request->hasSession()) {
             $sessionId = $request->session()->getId();
 
-            UserSession::updateOrCreate(
+            // firstOrCreate: created_at solo se establece en el INSERT (Eloquent timestamps).
+            // Si ya existe, solo actualizamos los campos volátiles — sin tocar created_at.
+            $session = UserSession::firstOrCreate(
                 ['session_id' => $sessionId],
                 [
                     'user_id'        => $request->user()->id,
                     'ip_address'     => $request->ip(),
                     'user_agent'     => substr($request->userAgent() ?? '', 0, 500),
                     'last_active_at' => now(),
-                    'created_at'     => now(),   // solo se aplica al crear (updateOrCreate no sobreescribe si ya existe)
                 ]
             );
+
+            if (! $session->wasRecentlyCreated) {
+                $session->update([
+                    'user_id'        => $request->user()->id,
+                    'ip_address'     => $request->ip(),
+                    'user_agent'     => substr($request->userAgent() ?? '', 0, 500),
+                    'last_active_at' => now(),
+                ]);
+            }
         }
 
         return $response;

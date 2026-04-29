@@ -141,7 +141,18 @@
     </div>
 
     {{-- ── Datos del colaborador ── --}}
-    @php $coll = $acta->assignment->collaborator; @endphp
+    @php
+        $assignment = $acta->assignment;
+        $loan = $acta->loan;
+        $coll = $assignment?->collaborator ?? $loan?->collaborator;
+        $destinationLabel = $assignment
+            ? \App\Models\Assignment::destinationLabel($assignment->destination_type ?? 'collaborator')
+            : 'Préstamo';
+        $recipientName = $assignment?->recipient_name
+            ?? $coll?->full_name
+            ?? $loan?->destinationBranch?->name
+            ?? '—';
+    @endphp
     <div class="section">
         <div class="section-title">Datos del Receptor</div>
         <table class="info-table">
@@ -153,9 +164,9 @@
             </tr>
             <tr>
                 <td>Destino</td>
-                <td>{{ \App\Models\Assignment::destinationLabel($acta->assignment->destination_type ?? 'collaborator') }}</td>
+                <td>{{ $destinationLabel }}</td>
                 <td>Receptor</td>
-                <td>{{ $acta->assignment->recipient_name }}</td>
+                <td>{{ $recipientName }}</td>
             </tr>
             <tr>
                 <td>Cargo / Posición</td>

@@ -116,15 +116,275 @@ body.sidebar-mini.sidebar-collapse .main-sidebar.sidebar-focused {
     letter-spacing: 0.5px;
 }
 
-/* ── Botones primarios con color AXVOS ─────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════
+   AXVOS — Sistema de botones refinado
+   Se aplica globalmente a todos los módulos.
+════════════════════════════════════════════════════════════════ */
+
+/* ════════════════════════════════════════════════════════════════
+   SISTEMA DE BOTONES AXVOS — Profesional, sutil, uniforme
+   Paleta muted: sin gradientes encendidos, tamaños compactos
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Base ─────────────────────────────────────────────────────── */
+.btn {
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    font-size: .8rem !important;
+    letter-spacing: .01em !important;
+    padding: 6px 14px !important;
+    border-width: 1px !important;
+    transition: background .12s ease, border-color .12s ease,
+                box-shadow .12s ease, transform .12s ease !important;
+    line-height: 1.4 !important;
+}
+.btn:active { transform: translateY(1px) !important; }
+
+/* ── Primario — índigo profesional ────────────────────────────── */
 .btn-primary {
-    background-color: #3a57e8 !important;
-    border-color: #3a57e8 !important;
+    background: #4361c2 !important;
+    border-color: #4361c2 !important;
+    color: #fff !important;
+    box-shadow: 0 1px 3px rgba(67,97,194,.2) !important;
 }
-.btn-primary:hover {
-    background-color: #2d46d6 !important;
-    border-color: #2d46d6 !important;
+.btn-primary:hover, .btn-primary:focus {
+    background: #3855b0 !important;
+    border-color: #3855b0 !important;
+    box-shadow: 0 2px 8px rgba(67,97,194,.28) !important;
+    transform: translateY(-1px) !important;
+    color: #fff !important;
 }
+
+/* ── Secundario / Default — neutro claro ─────────────────────── */
+.btn-secondary, .btn-default {
+    background: #f1f3f9 !important;
+    border-color: #dde1ee !important;
+    color: #495057 !important;
+    box-shadow: none !important;
+}
+.btn-secondary:hover, .btn-default:hover {
+    background: #e5e9f4 !important;
+    border-color: #c2c9dc !important;
+    color: #343a40 !important;
+    transform: translateY(-1px) !important;
+}
+
+/* ── Outline secundario ──────────────────────────────────────── */
+.btn-outline-secondary {
+    background: transparent !important;
+    border: 1px solid #ced4e0 !important;
+    color: #6c757d !important;
+    box-shadow: none !important;
+}
+.btn-outline-secondary:hover {
+    background: #f1f3f9 !important;
+    border-color: #adb5c5 !important;
+    color: #343a40 !important;
+    transform: translateY(-1px) !important;
+}
+
+/* ── Éxito — verde muted ──────────────────────────────────────── */
+.btn-success {
+    background: #2d8a4e !important;
+    border-color: #2d8a4e !important;
+    color: #fff !important;
+    box-shadow: 0 1px 3px rgba(45,138,78,.2) !important;
+}
+.btn-success:hover {
+    background: #247a43 !important;
+    border-color: #247a43 !important;
+    box-shadow: 0 2px 8px rgba(45,138,78,.26) !important;
+    transform: translateY(-1px) !important;
+}
+.btn-outline-success {
+    background: transparent !important;
+    border: 1px solid #2d8a4e !important;
+    color: #2d8a4e !important;
+}
+.btn-outline-success:hover {
+    background: rgba(45,138,78,.07) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* ── Peligro — rojo profesional ──────────────────────────────── */
+.btn-danger {
+    background: #c53030 !important;
+    border-color: #c53030 !important;
+    color: #fff !important;
+    box-shadow: 0 1px 3px rgba(197,48,48,.2) !important;
+}
+.btn-danger:hover {
+    background: #ae2828 !important;
+    border-color: #ae2828 !important;
+    box-shadow: 0 2px 8px rgba(197,48,48,.26) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* ── Advertencia — ámbar sin brilho excesivo ─────────────────── */
+.btn-warning {
+    background: #c07a18 !important;
+    border-color: #c07a18 !important;
+    color: #fff !important;
+    box-shadow: 0 1px 3px rgba(192,122,24,.2) !important;
+}
+.btn-warning:hover {
+    background: #a96a12 !important;
+    border-color: #a96a12 !important;
+    box-shadow: 0 2px 8px rgba(192,122,24,.26) !important;
+    transform: translateY(-1px) !important;
+    color: #fff !important;
+}
+/* Compatibilidad: text-dark sobre warning ya no es necesario */
+.btn-warning.text-dark { color: #fff !important; }
+
+/* ── Outline primario ────────────────────────────────────────── */
+.btn-outline-primary {
+    background: transparent !important;
+    border: 1px solid #4361c2 !important;
+    color: #4361c2 !important;
+}
+.btn-outline-primary:hover {
+    background: rgba(67,97,194,.07) !important;
+    color: #3855b0 !important;
+    transform: translateY(-1px) !important;
+}
+
+/* ── Info / teal — un tono más oscuro, no gritón ─────────────── */
+.btn-info, .btn-outline-info {
+    background: #1098ad !important;
+    border-color: #1098ad !important;
+    color: #fff !important;
+    box-shadow: 0 1px 3px rgba(16,152,173,.2) !important;
+}
+.btn-info:hover, .btn-outline-info:hover {
+    background: #0d8a9e !important;
+    border-color: #0d8a9e !important;
+    box-shadow: 0 2px 8px rgba(16,152,173,.26) !important;
+    transform: translateY(-1px) !important;
+    color: #fff !important;
+}
+
+/* ── Dark / Todos ────────────────────────────────────────────── */
+.btn-dark {
+    background: #343a40 !important;
+    border-color: #343a40 !important;
+    color: #fff !important;
+}
+.btn-dark:hover {
+    background: #23272b !important;
+    border-color: #23272b !important;
+    transform: translateY(-1px) !important;
+}
+.btn-outline-dark {
+    background: transparent !important;
+    border: 1px solid #6c757d !important;
+    color: #495057 !important;
+}
+.btn-outline-dark:hover {
+    background: rgba(52,58,64,.07) !important;
+    color: #343a40 !important;
+    transform: translateY(-1px) !important;
+}
+
+/* ── Block ───────────────────────────────────────────────────── */
+.btn-block + .btn-block { margin-top: 5px !important; }
+
+/* ── Tamaños ─────────────────────────────────────────────────── */
+.btn-sm {
+    padding: 4px 10px !important;
+    font-size: .75rem !important;
+    border-radius: 5px !important;
+}
+/* btn-xs — ícono compacto en tablas */
+.btn-xs {
+    padding: 3px 7px !important;
+    font-size: .7rem !important;
+    border-radius: 5px !important;
+    line-height: 1.3 !important;
+    min-width: 0 !important;
+}
+.btn-xs + .btn-xs { margin-left: 3px; }
+.btn-lg {
+    padding: 9px 22px !important;
+    font-size: .86rem !important;
+    border-radius: 7px !important;
+}
+
+/* ── Ícono dentro de btn ─────────────────────────────────────── */
+.btn .fas, .btn .far, .btn .fab { margin-right: 5px; font-size: .86em; }
+.btn-xs .fas, .btn-xs .far, .btn-xs .fab { margin-right: 0 !important; font-size: .82em; }
+
+/* ── btn-group: filtros tipo "Activos / Inactivos / Todos" ────── */
+.btn-group .btn {
+    font-size: .74rem !important;
+    padding: 4px 11px !important;
+}
+.btn-group-sm .btn {
+    font-size: .72rem !important;
+    padding: 3px 9px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   BOTONES DE NAVEGACIÓN "← Volver" — Estilo texto-link minimalista
+   Se aplica automáticamente a cualquier <a class="btn"> que contenga
+   un ícono .fa-arrow-left, sin necesidad de cambiar los templates.
+   Compatible: Chrome 105+, Firefox 121+, Safari 15.4+
+   ══════════════════════════════════════════════════════════════════ */
+a.btn:has(.fa-arrow-left),
+a.btn:has(.fa-arrow-left):visited {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 3px 6px !important;
+    font-size: .77rem !important;
+    font-weight: 600 !important;
+    color: var(--axvos-cyan, #00b4d8) !important;
+    text-decoration: none !important;
+    letter-spacing: .02em !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 5px !important;
+    transition: gap .15s ease, color .15s ease, background .15s ease !important;
+    line-height: 1.5 !important;
+}
+a.btn:has(.fa-arrow-left):hover,
+a.btn:has(.fa-arrow-left):focus {
+    gap: 8px !important;
+    color: #0891b2 !important;
+    background: rgba(0,180,216,.07) !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+a.btn:has(.fa-arrow-left) .fa-arrow-left {
+    font-size: .72rem !important;
+    margin-right: 0 !important;
+    transition: transform .15s ease !important;
+}
+a.btn:has(.fa-arrow-left):hover .fa-arrow-left {
+    transform: translateX(-2px) !important;
+}
+
+/* ── admin-back-link — global (fuente de verdad para todas las vistas) ── */
+.admin-back-link,
+.ax-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .77rem;
+    font-weight: 600;
+    color: var(--axvos-cyan, #00b4d8) !important;
+    text-decoration: none !important;
+    letter-spacing: .02em;
+    transition: gap .15s ease, color .15s ease;
+    border: none;
+    background: transparent;
+    padding: 3px 6px;
+    border-radius: 5px;
+}
+.admin-back-link:hover, .ax-back:hover { gap: 9px; color: #0891b2 !important; }
+.admin-back-link i, .ax-back i { font-size: .7rem; transition: transform .15s ease; }
+.admin-back-link:hover i, .ax-back:hover i { transform: translateX(-2px); }
 
 /* ── Info-box icons ─────────────────────────────────────────────── */
 .info-box .info-box-icon.axvos {

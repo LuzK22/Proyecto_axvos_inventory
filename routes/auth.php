@@ -7,26 +7,32 @@ use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    Route::get('register', [RegisteredUserController::class, 'create'])
-        ->name('register');
-
-    Route::post('register', [RegisteredUserController::class, 'store']);
+    // ── Registro publico DESHABILITADO ─────────────────────────────────
+    // AXVOS Inventory es un sistema interno. Los usuarios se crean exclusivamente
+    // desde el panel admin (UserController), donde se les asigna rol y sucursal.
+    // Dejar /register publico permitiria crear cuentas sin rol ni supervision,
+    // y usuarios sin rol confunden los flujos de roles (Spatie).
+    //
+    // Si en el futuro se habilita onboarding self-service, debe ir acompanado de:
+    //   - rol por defecto de minimo privilegio (ej. Auditor solo-lectura)
+    //   - flujo de aprobacion por Admin
+    //   - validacion de dominio de correo (Setting user_email_domains)
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware('throttle:5,1');  // máx 5 intentos por minuto por IP
+        ->middleware('throttle:login');  // 5/min por IP + 5/min por (email|IP) — ver AppServiceProvider
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:login')
         ->name('password.email');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])

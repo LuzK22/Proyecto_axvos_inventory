@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AssignmentCreated;
+use App\Http\Requests\StoreTiAssignmentRequest;
 use App\Models\Acta;
 use App\Models\ActaSignature;
 use App\Models\Asset;
@@ -13,6 +15,7 @@ use App\Models\Area;
 use App\Models\Collaborator;
 use App\Models\Loan;
 use App\Models\Status;
+use App\Services\Inventory\AssignmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -43,6 +46,7 @@ class AssignmentController extends Controller
             ->orderBy('assignment_date', 'desc')
             ->get();
         $groupedAssignments = $assignments
+            ->filter(fn($assignment) => (bool) $assignment->collaborator)
             ->groupBy('collaborator_id')
             ->map(function ($items) {
                 $first = $items->first();
@@ -77,10 +81,16 @@ class AssignmentController extends Controller
             ->orderBy('full_name')
             ->get();
 
-        // Solo activos TI que estÃ©n disponibles en este momento
+        // Activos TI disponibles: Disponible + En mantenimiento (si no están asignados)
         $availableAssets = Asset::with(['type', 'branch', 'status'])
             ->whereHas('type', fn($q) => $q->where('category', 'TI'))
-            ->whereHas('status', fn($q) => $q->where('name', 'Disponible'))
+            ->where(function($query) {
+                $query->whereHas('status', fn($q) => $q->where('name', 'Disponible'))
+                      ->orWhere(function($subQuery) {
+                          $subQuery->whereHas('status', fn($q) => $q->where('name', 'Mantenimiento'))
+                                   ->whereDoesntHave('assignmentAssets', fn($aa) => $aa->whereNull('returned_at'));
+                      });
+            })
             ->orderBy('internal_code')
             ->get();
 
@@ -102,68 +112,70 @@ class AssignmentController extends Controller
      | GUARDAR NUEVA ASIGNACIÃ“N
      ========================================================= */
 
-    public function store(Request $request)
+    public function store(StoreTiAssignmentRequest $request, AssignmentService $assignments)
     {
-        $request->validate([
-            // Colaborador debe existir Y estar activo
-            'collaborator_id' => ['required', Rule::exists('collaborators', 'id')->where('active', true)],
-            'destination_type' => 'required|in:collaborator,jefe,area,pool',
-            'area_id' => 'required_if:destination_type,area,pool|nullable|exists:areas,id',
-            'asset_ids'       => 'required|array|min:1',
-            'asset_ids.*'     => 'exists:assets,id',
-            'assignment_date' => 'required|date',
-            'notes'           => 'nullable|string|max:1000',
-        ]);
+        $data = $request->validated();
+        $isPersonal = in_array($data['destination_type'], ['collaborator', 'jefe'], true);
 
-        $collaborator   = Collaborator::findOrFail($request->collaborator_id);
-        $assets         = Asset::whereIn('id', $request->asset_ids)->get();
-        $assignedStatus = Status::where('name', 'Asignado')->firstOrFail();
+        $collaborator = null;
+        if ($isPersonal) {
+            $collaborator = Collaborator::query()
+                ->where('active', true)
+                ->whereNull('deleted_at')
+                ->find($data['collaborator_id']);
 
-        // Revisamos que ningÃºn activo estÃ© ocupado antes de guardar
-        $notAvailable = $assets->filter(fn($a) => !$a->isAvailable());
-        if ($notAvailable->isNotEmpty()) {
-            $codes = $notAvailable->pluck('internal_code')->implode(', ');
-            return back()
-                ->withErrors(['asset_ids' => "Los siguientes activos no estÃ¡n disponibles: {$codes}"])
-                ->withInput();
+            if (!$collaborator) {
+                return back()
+                    ->withErrors(['collaborator_id' => 'El colaborador seleccionado no esta disponible para asignacion.'])
+                    ->withInput();
+            }
         }
 
         $assignment = null;
 
-        DB::transaction(function () use ($request, $collaborator, $assets, $assignedStatus, &$assignment) {
-
-            $assignment = Assignment::create([
-                'collaborator_id' => $collaborator->id,
-                'area_id'         => in_array($request->destination_type, ['area', 'pool'], true) ? $request->area_id : null,
-                'destination_type'=> $request->destination_type,
-                'asset_category'  => 'TI',
-                'assigned_by'     => auth()->id(),
-                'assignment_date' => $request->assignment_date,
-                'work_modality'   => $collaborator->modalidad_trabajo,
-                'notes'           => $request->notes,
-                'status'          => 'activa',
-            ]);
-
-            // Por cada activo: creamos el pivot y lo marcamos como Asignado
-            foreach ($assets as $asset) {
-                AssignmentAsset::create([
-                    'assignment_id' => $assignment->id,
-                    'asset_id'      => $asset->id,
-                    'assigned_at'   => now(),
+        try {
+            DB::transaction(function () use ($data, $collaborator, $isPersonal, $assignments, &$assignment) {
+                $assignment = Assignment::create([
+                    'collaborator_id' => $isPersonal ? $collaborator->id : null,
+                    'area_id'         => $isPersonal ? null : $data['area_id'],
+                    'destination_type'=> $data['destination_type'],
+                    'asset_category'  => 'TI',
+                    'assigned_by'     => auth()->id(),
+                    'assignment_date' => $data['assignment_date'],
+                    'work_modality'   => $collaborator?->modalidad_trabajo,
+                    'notes'           => $data['notes'] ?? null,
+                    'status'          => 'activa',
                 ]);
 
-                $asset->update(['status_id' => $assignedStatus->id]);
-            }
-        });
+                // Toda la maquinaria (lock + validar + insert pivots + update status + AssetEvent)
+                // vive en el service. Si algo falla lanza RuntimeException que abortara la tx.
+                $assignments->attachAssets($assignment, $data['asset_ids'], 'TI');
+            });
+        } catch (\RuntimeException $e) {
+            return back()
+                ->withErrors(['asset_ids' => $e->getMessage()])
+                ->withInput();
+        }
 
-        // Redirigir al expediente TI con modal de post-asignación
+        // Despachar evento — el listener notifica a Admin y Auxiliar_TI
+        if ($assignment) {
+            event(new AssignmentCreated($assignment, auth()->id()));
+        }
+
+        // Redirigir al expediente del destinatario
+        if ($isPersonal && $collaborator) {
+            return redirect()
+                ->route('tech.expediente.show', [
+                    'collaborator'     => $collaborator,
+                    'nuevo_assignment' => $assignment->id,
+                    'mostrar_modal'    => 1,
+                ])
+                ->with('success', 'Asignacion creada correctamente.');
+        }
+
         return redirect()
-            ->route('tech.expediente.show', [
-                'collaborator'     => $collaborator,
-                'nuevo_assignment' => $assignment->id,
-                'mostrar_modal'    => 1,
-            ])
-            ->with('success', 'Asignación creada correctamente.');
+            ->route('tech.assignments.show', $assignment)
+            ->with('success', 'Asignacion creada correctamente.');
     }
 
     /* =========================================================
@@ -224,7 +236,7 @@ class AssignmentController extends Controller
      | Permite devolver solo algunos activos de la asignaciÃ³n
      ========================================================= */
 
-    public function processReturn(Request $request, Assignment $assignment)
+    public function processReturn(Request $request, Assignment $assignment, AssignmentService $assignments)
     {
         $request->validate([
             'asset_ids'    => 'required|array|min:1',
@@ -232,42 +244,20 @@ class AssignmentController extends Controller
             'return_notes' => 'nullable|string|max:1000',
         ]);
 
-        $availableStatus = Status::where('name', 'Disponible')->firstOrFail();
-
         $acta = null;
 
-        DB::transaction(function () use ($request, $assignment, $availableStatus, &$acta) {
+        DB::transaction(function () use ($request, $assignment, $assignments, &$acta) {
 
-            $returnedAssetIds = [];
-            $returnedAssignmentAssetIds = [];
+            $result = $assignments->releaseAssets(
+                $assignment,
+                $request->asset_ids,
+                'asset_ids',
+                $request->return_notes,
+                auth()->id(),
+            );
 
-            foreach ($request->asset_ids as $assetId) {
-                // Buscamos el pivot activo para este activo en esta asignaciÃ³n
-                $pivot = AssignmentAsset::where('assignment_id', $assignment->id)
-                    ->where('asset_id', $assetId)
-                    ->whereNull('returned_at')
-                    ->first();
-
-                if ($pivot) {
-                    $pivot->update([
-                        'returned_at'  => now(),
-                        'return_notes' => $request->return_notes,
-                        'returned_by'  => auth()->id(),
-                    ]);
-
-                    $asset = Asset::find($assetId);
-                    $asset->update(['status_id' => $availableStatus->id]);
-
-                    AssetEvent::log($asset, 'devolucion', 'Disponible', [
-                        'assignment_id'   => $assignment->id,
-                        'collaborator_id' => $assignment->collaborator_id,
-                        'notes'           => $request->return_notes,
-                    ]);
-
-                    $returnedAssetIds[] = $assetId;
-                    $returnedAssignmentAssetIds[] = $pivot->id;
-                }
-            }
+            $returnedAssetIds = $result['asset_ids'];
+            $returnedAssignmentAssetIds = $result['pivots']->pluck('id')->all();
 
             // Verificamos si quedaron activos pendientes o si la asignaciÃ³n queda cerrada
             $assignment->refreshStatus();

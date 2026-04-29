@@ -712,7 +712,7 @@
     .asset-row { cursor: pointer; transition: background .1s; }
     .asset-row:hover td { background-color: #f0f7ff; }
     .gap-2 { gap: .5rem; }
-    .btn-xs { padding: .15rem .4rem; font-size: .75rem; }
+    /* btn-xs definido globalmente en axvos.css */
     .font-weight-semibold { font-weight: 600; }
 </style>
 @stop

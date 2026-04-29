@@ -20,6 +20,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\OtroAssetAssignmentController;
 use App\Http\Controllers\OtroExpedienteController;
 use App\Http\Controllers\AreaController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\ActaExcelTemplateController;
 use App\Http\Controllers\ActaExcelTemplateFieldController;
 use App\Http\Controllers\LoanController;
@@ -31,6 +32,14 @@ use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\ExpedienteController;
+use App\Http\Controllers\ProviderController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ImportController;
+use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /*
 |--------------------------------------------------------------------------
@@ -48,6 +57,15 @@ Route::get('/', function () {
 */
 Route::get('/sign/{token}',  [ActaController::class, 'signPage'])   ->name('sign.acta');
 Route::post('/sign/{token}', [ActaController::class, 'submitSign']) ->name('sign.acta.submit');
+
+// ONLYOFFICE — sin sesión, sin CSRF, token HMAC propio (funciona con host.docker.internal)
+Route::get('/actas/{acta}/excel/onlyoffice/file', [ActaController::class, 'onlyOfficeFile'])
+    ->name('actas.excel.onlyoffice.file');
+Route::post('/actas/{acta}/excel/onlyoffice/callback', [ActaController::class, 'onlyOfficeCallback'])
+    ->name('actas.excel.onlyoffice.callback')
+    ->withoutMiddleware([
+        VerifyCsrfToken::class,
+    ]);
 
 /*
 |--------------------------------------------------------------------------
@@ -81,6 +99,13 @@ Route::middleware('auth')->prefix('consent')->name('consent.')->group(function (
     Route::get('/history',[\App\Http\Controllers\ConsentController::class, 'history']) ->name('history');
 });
 
+Route::middleware('auth')->prefix('notifications')->name('notifications.')->group(function () {
+    Route::get('/', [NotificationController::class, 'index'])->name('index');
+    Route::post('/{id}/read', [NotificationController::class, 'markAsRead'])->name('mark-read');
+    Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('mark-all-read');
+    Route::get('/unread-count', [NotificationController::class, 'unreadCount'])->name('unread-count');
+});
+
 /*
 |--------------------------------------------------------------------------
 | CENTRO DE SEGURIDAD
@@ -98,7 +123,10 @@ Route::middleware(['auth', 'require.2fa'])->prefix('security')->name('security.'
 | RUTAS PROTEGIDAS
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function () {
+Route::middleware(['auth', 'require.consent', 'require.2fa', 'check.password'])->group(function () {
+
+    Route::get('/search/global', [GlobalSearchController::class, 'search'])
+        ->name('search.global');
 
     /*
     |--------------------------------------------------------------------------
@@ -107,6 +135,8 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
     */
     Route::get('/dashboard', [AdminController::class, 'dashboard'])
         ->name('dashboard');
+    Route::get('/dashboard/data', [AdminController::class, 'dashboardData'])
+        ->name('dashboard.data');
 
     /*
     |--------------------------------------------------------------------------
@@ -222,10 +252,10 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
             Route::get('/loans',               [LoanController::class, 'index'])         ->name('loans.index')        ->middleware('can:tech.assets.view');
             Route::get('/loans/export',         [LoanController::class, 'export'])        ->name('loans.export')       ->middleware('can:tech.assets.view');
             Route::get('/loans/create',         [LoanController::class, 'create'])        ->name('loans.create')       ->middleware('can:tech.assets.assign');
-            Route::post('/loans',               [LoanController::class, 'store'])         ->name('loans.store')        ->middleware('can:tech.assets.assign');
+            Route::post('/loans',               [LoanController::class, 'store'])         ->name('loans.store')        ->middleware(['can:tech.assets.assign', 'throttle:writes']);
             Route::get('/loans/{loan}',         [LoanController::class, 'show'])          ->name('loans.show')         ->middleware('can:tech.assets.view');
             Route::get('/loans/{loan}/return',  [LoanController::class, 'returnForm'])    ->name('loans.return')       ->middleware('can:tech.assets.assign');
-            Route::post('/loans/{loan}/return', [LoanController::class, 'processReturn']) ->name('loans.return.store') ->middleware('can:tech.assets.assign');
+            Route::post('/loans/{loan}/return', [LoanController::class, 'processReturn']) ->name('loans.return.store') ->middleware(['can:tech.assets.assign', 'throttle:writes']);
 
             Route::get('/disposals/hub', fn() => view('tech.disposals.hub'))
                 ->name('disposals.hub')
@@ -289,7 +319,7 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
 
             Route::post('/assignments', [AssignmentController::class, 'store'])
                 ->name('assignments.store')
-                ->middleware('can:tech.assets.assign');
+                ->middleware(['can:tech.assets.assign', 'throttle:writes']);
 
             Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])
                 ->name('assignments.show')
@@ -301,7 +331,7 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
 
             Route::post('/assignments/{assignment}/return', [AssignmentController::class, 'processReturn'])
                 ->name('assignments.return.store')
-                ->middleware('can:tech.assets.assign');
+                ->middleware(['can:tech.assets.assign', 'throttle:writes']);
 
             Route::get('/assignments/collaborator/{collaborator}/assets', [AssignmentController::class, 'collaboratorAssets'])
                 ->name('assignments.collaborator.assets')
@@ -379,10 +409,10 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
                 Route::get('/assignments',                          [OtroAssetAssignmentController::class, 'index'])        ->name('assignments.index');
                 Route::get('/assignments/buscar',                   [OtroAssetAssignmentController::class, 'searchPage'])   ->name('assignments.search');
                 Route::get('/assignments/create',                   [OtroAssetAssignmentController::class, 'create'])       ->name('assignments.create');
-                Route::post('/assignments',                         [OtroAssetAssignmentController::class, 'store'])        ->name('assignments.store');
+                Route::post('/assignments',                         [OtroAssetAssignmentController::class, 'store'])        ->middleware('throttle:writes')->name('assignments.store');
                 Route::get('/assignments/{assignment}',             [OtroAssetAssignmentController::class, 'show'])         ->name('assignments.show');
                 Route::get('/assignments/{assignment}/return',      [OtroAssetAssignmentController::class, 'returnAssets']) ->name('assignments.return');
-                Route::post('/assignments/{assignment}/return',     [OtroAssetAssignmentController::class, 'processReturn'])->name('assignments.return.process');
+                Route::post('/assignments/{assignment}/return',     [OtroAssetAssignmentController::class, 'processReturn'])->middleware('throttle:writes')->name('assignments.return.process');
             });
 
             // ── EXPEDIENTE DEL DESTINATARIO (OTROS ACTIVOS) ───────────────────
@@ -421,10 +451,10 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
             Route::get('/loans',               [OtroLoanController::class, 'index'])                        ->name('loans.index')        ->middleware('can:assets.view');
             Route::get('/loans/export',        [OtroLoanController::class, 'export'])                       ->name('loans.export')       ->middleware('can:assets.view');
             Route::get('/loans/create',        [OtroLoanController::class, 'create'])                       ->name('loans.create')       ->middleware('can:assets.assign');
-            Route::post('/loans',              [OtroLoanController::class, 'store'])                        ->name('loans.store')        ->middleware('can:assets.assign');
+            Route::post('/loans',              [OtroLoanController::class, 'store'])                        ->name('loans.store')        ->middleware(['can:assets.assign', 'throttle:writes']);
             Route::get('/loans/{loan}',        [OtroLoanController::class, 'show'])                         ->name('loans.show')         ->middleware('can:assets.view');
             Route::get('/loans/{loan}/return', [OtroLoanController::class, 'returnForm'])                   ->name('loans.return')       ->middleware('can:assets.assign');
-            Route::post('/loans/{loan}/return',[OtroLoanController::class, 'processReturn'])                ->name('loans.return.store') ->middleware('can:assets.assign');
+            Route::post('/loans/{loan}/return',[OtroLoanController::class, 'processReturn'])                ->name('loans.return.store') ->middleware(['can:assets.assign', 'throttle:writes']);
 
             // ── HISTORIAL Y REPORTES ────────────────────────────────────────────
             Route::get('/history', [AssetController::class, 'assetsHistory'])
@@ -468,7 +498,14 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
     | ADMINISTRACIÓN — HUBS
     |--------------------------------------------------------------------------
     */
-    Route::get('/admin/hub',       fn() => view('admin.hub'))       ->name('admin.hub')       ->middleware('can:users.manage');
+    Route::get('/admin/hub',           fn() => view('admin.hub'))                    ->name('admin.hub')                  ->middleware('can:users.manage');
+
+    // ── Secciones de administración (Level 2) ──────────────────────
+    Route::get('/admin/accesos',       fn() => view('admin.sections.accesos'))       ->name('admin.sections.accesos')       ->middleware('can:users.manage');
+    Route::get('/admin/estructura',    fn() => view('admin.sections.estructura'))    ->name('admin.sections.estructura')    ->middleware('auth');
+    Route::get('/admin/configuracion', fn() => view('admin.sections.configuracion')) ->name('admin.sections.configuracion') ->middleware('can:admin.settings');
+    Route::get('/admin/datos',         fn() => view('admin.sections.datos'))         ->name('admin.sections.datos')         ->middleware('auth');
+
     Route::get('/admin/permissions',  [PermissionController::class, 'index'])  ->name('admin.permissions.index')  ->middleware('can:users.manage');
     Route::post('/admin/permissions', [PermissionController::class, 'update']) ->name('admin.permissions.update') ->middleware('can:users.manage');
     Route::get('/audit/hub',  [AuditController::class, 'hub'])    ->name('audit.hub')    ->middleware('can:audit.view');
@@ -486,13 +523,21 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
         Route::get('/{acta}',                     [ActaController::class, 'show'])        ->name('show');
         Route::get('/{acta}/pdf',                 [ActaController::class, 'downloadPdf']) ->name('pdf');
         Route::get('/{acta}/preview',             [ActaController::class, 'previewPdf'])  ->name('preview');
-        // Excel (plantilla configurable)
+        // Excel (plantilla configurable) — rutas específicas ANTES que las genéricas
+        Route::post('/{acta}/excel/draft/save-from-url',    [ActaController::class, 'saveDraftFromUrl'])  ->name('excel.draft.save-from-url');
+        Route::post('/{acta}/excel/draft/upload',           [ActaController::class, 'uploadDraftFile'])   ->name('excel.draft.upload');
         Route::post('/{acta}/excel/draft',        [ActaController::class, 'generateExcelDraft'])->name('excel.draft.generate');
         Route::get('/{acta}/excel/draft',         [ActaController::class, 'downloadExcelDraft'])->name('excel.draft.download');
+        Route::get('/{acta}/excel/editor',        [ActaController::class, 'editExcelDraft'])->name('excel.draft.edit');
+        Route::post('/{acta}/excel/editor',       [ActaController::class, 'updateExcelDraftInline'])->name('excel.draft.update');
+        Route::get('/{acta}/excel/onlyoffice',              [ActaController::class, 'onlyOfficeEditor'])  ->name('excel.onlyoffice');
         Route::post('/{acta}/excel/final',        [ActaController::class, 'uploadExcelFinal'])->name('excel.final.upload');
         Route::get('/{acta}/excel/final',         [ActaController::class, 'downloadExcelFinal'])->name('excel.final.download');
-        Route::post('/{acta}/fields',             [ActaController::class, 'updateWebFields'])->name('fields.update');
-        Route::post('/{acta}/pdf/final',          [ActaController::class, 'generatePdfFinal'])->name('pdf.final.generate');
+        Route::post('/{acta}/fields',             [ActaController::class, 'updateWebFields'])       ->name('fields.update');
+        Route::post('/{acta}/pdf/final',          [ActaController::class, 'generatePdfFinal'])        ->name('pdf.final.generate');   // legacy alias
+        Route::post('/{acta}/pdf/desde-plantilla',[ActaController::class, 'generatePdfFromTemplate'])->name('pdf.desde-plantilla');
+        Route::get('/{acta}/pdf/plantilla',       [ActaController::class, 'previewTemplatePdf'])    ->name('pdf.plantilla.preview');
+        Route::get('/{acta}/pdf/plantilla/download',[ActaController::class, 'downloadTemplatePdf'])->name('pdf.plantilla.download');
         Route::post('/{acta}/send',               [ActaController::class, 'send'])        ->name('send');
         Route::post('/{acta}/sign',               [ActaController::class, 'signInternal'])->name('sign.internal');
         Route::patch('/{acta}/void',              [ActaController::class, 'void'])        ->name('void');
@@ -502,7 +547,7 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
     Route::prefix('ai')->name('ai.')->middleware('auth')->group(function () {
         Route::get('/hub',                                 [AxiController::class, 'hub'])                ->name('hub');
         Route::post('/new',                                [AxiController::class, 'newConversation'])    ->name('new');
-        Route::post('/chat',                               [AxiController::class, 'chat'])               ->name('chat');
+        Route::post('/chat',                               [AxiController::class, 'chat'])               ->middleware('throttle:ai')->name('chat');
         Route::delete('/conversations/{conversation}',     [AxiController::class, 'deleteConversation']) ->name('delete');
         Route::get('/conversations/{conversation}/export', [AxiController::class, 'exportConversation']) ->name('export');
     });
@@ -542,6 +587,7 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
                 Route::post('/warranty',    [AssetTransitionController::class, 'toWarranty'])     ->name('warranty');
                 Route::post('/transfer',    [AssetTransitionController::class, 'transfer'])       ->name('transfer');
                 Route::post('/arrival',     [AssetTransitionController::class, 'arrivalConfirm']) ->name('arrival');
+                Route::post('/available',   [AssetTransitionController::class, 'toAvailable'])    ->name('available');
             });
             // Desincorporaciones — requieren permiso de solicitud de baja
             Route::middleware('permission:tech.assets.disposal.request|assets.disposal.request')->group(function () {
@@ -556,7 +602,9 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
     | ADMINISTRACIÓN — USUARIOS
     |--------------------------------------------------------------------------
     */
-    Route::middleware(['can:users.manage', 'throttle:40,1'])->group(function () {
+    // throttle:admin-sensitive (10/min) — gestion de usuarios es vector critico:
+    // crear, modificar permisos, revocar sesiones. Limita scripts de mass-create.
+    Route::middleware(['can:users.manage', 'throttle:admin-sensitive'])->group(function () {
 
         Route::get('/admin/users', [UserController::class, 'index'])
             ->name('users.index');
@@ -588,12 +636,14 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
     | ADMINISTRACIÓN — CONFIGURACIÓN DEL SISTEMA
     |--------------------------------------------------------------------------
     */
-    // ── Módulo Respaldo y Recuperación (solo Admin) ─────────────────────────────
-    Route::prefix('admin/backup')->name('admin.backup.')->middleware('role:Admin')->group(function () {
+    // ── Módulo Respaldo y Recuperación (permiso granular) ──────────────────────
+    // Phase 2: migrado de role:Admin -> can:admin.backup.manage. Permite delegar backup
+    // a otro rol (ej. Auditor) sin darle todos los poderes de Admin.
+    Route::prefix('admin/backup')->name('admin.backup.')->middleware('can:admin.backup.manage')->group(function () {
         Route::get('/',                              [\App\Http\Controllers\BackupController::class, 'index'])   ->name('index');
-        Route::post('/run',                          [\App\Http\Controllers\BackupController::class, 'run'])     ->name('run');
+        Route::post('/run',                          [\App\Http\Controllers\BackupController::class, 'run'])     ->middleware('throttle:admin-sensitive')->name('run');
         Route::get('/download/{filename}',           [\App\Http\Controllers\BackupController::class, 'download'])->name('download');
-        Route::delete('/{backup}',                   [\App\Http\Controllers\BackupController::class, 'destroy']) ->name('destroy');
+        Route::delete('/{backup}',                   [\App\Http\Controllers\BackupController::class, 'destroy']) ->middleware('throttle:admin-sensitive')->name('destroy');
     });
 
     Route::middleware('can:admin.settings')->prefix('admin')->name('admin.')->group(function () {
@@ -603,6 +653,44 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
 
         Route::put('/settings', [SettingsController::class, 'update'])
             ->name('settings.update');
+
+        Route::get('/providers', [ProviderController::class, 'index'])
+            ->name('providers.index');
+
+        Route::get('/providers/create', [ProviderController::class, 'create'])
+            ->name('providers.create');
+
+        Route::post('/providers', [ProviderController::class, 'store'])
+            ->name('providers.store');
+
+        Route::get('/providers/{provider}/edit', [ProviderController::class, 'edit'])
+            ->name('providers.edit');
+
+        Route::put('/providers/{provider}', [ProviderController::class, 'update'])
+            ->name('providers.update');
+
+        Route::patch('/providers/{provider}/toggle', [ProviderController::class, 'toggle'])
+            ->name('providers.toggle');
+
+        Route::get('/imports', [ImportController::class, 'index'])
+            ->name('imports.index');
+
+        Route::get('/imports/create', [ImportController::class, 'create'])
+            ->name('imports.create');
+
+        Route::post('/imports', [ImportController::class, 'store'])
+            ->name('imports.store');
+
+        Route::get('/imports/templates/{entity}', [ImportController::class, 'downloadTemplate'])
+            ->name('imports.templates.download');
+
+        Route::get('/imports/{importJob}', [ImportController::class, 'show'])
+            ->whereNumber('importJob')
+            ->name('imports.show');
+
+        Route::post('/imports/{importJob}/confirm', [ImportController::class, 'confirm'])
+            ->whereNumber('importJob')
+            ->name('imports.confirm');
 
         // Plantillas de asignación
         Route::get('/assignment-templates', [AssignmentTemplateController::class, 'index'])
@@ -656,6 +744,10 @@ Route::middleware(['auth', 'require.consent', 'require.2fa'])->group(function ()
             ->name('acta-templates.edit');
         Route::put('/acta-templates/{actaExcelTemplate}', [ActaExcelTemplateController::class, 'update'])
             ->name('acta-templates.update');
+        Route::get('/acta-templates/{actaExcelTemplate}/download', [ActaExcelTemplateController::class, 'download'])
+            ->name('acta-templates.download');
+        Route::delete('/acta-templates/{actaExcelTemplate}', [ActaExcelTemplateController::class, 'destroy'])
+            ->name('acta-templates.destroy');
         Route::patch('/acta-templates/{actaExcelTemplate}/toggle', [ActaExcelTemplateController::class, 'toggleActive'])
             ->name('acta-templates.toggle');
 

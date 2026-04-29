@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Events\AccountLocked;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\RequiresTwoFactor;
 use App\Models\Setting;
@@ -66,6 +67,10 @@ class AuthenticatedSessionController extends Controller
                 if ($candidate->fresh()->isLocked()) {
                     activity()->causedBy($candidate)->performedOn($candidate)
                         ->log('Cuenta bloqueada por intentos fallidos de login');
+
+                    // Despachar evento — el listener notifica a todos los Admins
+                    event(new AccountLocked($candidate, $request->ip()));
+
                     return back()->withErrors([
                         'login' => 'Cuenta bloqueada por demasiados intentos fallidos. Espera ' . User::LOCKOUT_MINUTES . ' minutos o contacta al administrador.',
                     ])->onlyInput('login');

@@ -160,7 +160,7 @@ class DeletionRequestController extends Controller
 
         DB::transaction(function () use ($deletionRequest) {
             $asset      = $deletionRequest->asset;
-            $bajaStatus = Status::where('name', 'Baja')->firstOrFail();
+            $bajaStatus = Status::resolve('Baja');
 
             $deletionRequest->update([
                 'status'      => DeletionRequest::STATUS_APPROVED,

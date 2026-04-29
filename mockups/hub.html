@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AXVOS Inventory - Hub Premium</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-base: #070a13;
+            --color-primary: #1e3a8a;
+            --color-secondary: #0f766e;
+            --color-accent: #7c3aed;
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --transition-smooth: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Ambient Light & Pattern */
+        .ambient-light {
+            position: fixed;
+            top: -20%; left: -10%; width: 60%; height: 60%;
+            background: radial-gradient(circle, rgba(124, 58, 237, 0.15) 0%, transparent 60%);
+            z-index: -2;
+            pointer-events: none;
+            filter: blur(80px);
+            animation: pulseLight 8s alternate infinite;
+        }
+        
+        .ambient-light-2 {
+            position: fixed;
+            bottom: -20%; right: -10%; width: 60%; height: 60%;
+            background: radial-gradient(circle, rgba(15, 118, 110, 0.15) 0%, transparent 60%);
+            z-index: -2;
+            pointer-events: none;
+            filter: blur(80px);
+            animation: pulseLight 10s alternate-reverse infinite;
+        }
+
+        .grid-pattern {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+            background-size: 30px 30px;
+            z-index: -1;
+            pointer-events: none;
+            opacity: 0.5;
+            mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+            animation: moveGrid 30s linear infinite;
+        }
+
+        @keyframes pulseLight {
+            0% { opacity: 0.5; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.1); }
+        }
+
+        @keyframes moveGrid {
+            0% { background-position: 0 0; }
+            100% { background-position: 30px 30px; }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes gradientText {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Header */
+        .hub-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 32px 48px;
+            animation: fadeInUp 0.8s ease-out forwards;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+        }
+
+        .logo-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, var(--color-secondary), var(--color-primary));
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; color: white;
+            box-shadow: 0 0 20px rgba(15, 118, 110, 0.4);
+        }
+
+        .logo-text { font-size: 1.5rem; font-weight: 800; letter-spacing: 1px; color: white; }
+
+        .profile-btn {
+            display: flex; align-items: center; gap: 12px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 6px 16px 6px 6px;
+            border-radius: 30px;
+            cursor: pointer; transition: var(--transition-smooth);
+            color: white;
+        }
+
+        .profile-btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); transform: translateY(-2px); }
+        .profile-avatar { width: 32px; height: 32px; border-radius: 50%; }
+
+        /* Main Content */
+        .hub-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px 80px;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .welcome-section {
+            text-align: center;
+            margin-bottom: 60px;
+            animation: fadeInUp 0.8s ease-out 0.2s forwards;
+            opacity: 0;
+        }
+
+        .date-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-bottom: 24px;
+            letter-spacing: 0.5px;
+        }
+
+        .welcome-title {
+            font-size: 4rem;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 16px;
+            letter-spacing: -1px;
+            color: transparent;
+            background: linear-gradient(90deg, #fff, #a78bfa, #2dd4bf, #fff);
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            animation: gradientText 8s ease infinite;
+        }
+
+        .welcome-subtitle {
+            font-size: 1.25rem;
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Grid de Módulos */
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 32px;
+            width: 100%;
+            animation: fadeInUp 0.8s ease-out 0.4s forwards;
+            opacity: 0;
+        }
+
+        .module-card {
+            background: rgba(15, 23, 42, 0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 24px;
+            padding: 32px;
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+            text-decoration: none;
+            color: var(--text-main);
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition-smooth);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Hover Effect 3D */
+        .module-card:hover {
+            transform: translateY(-12px);
+            border-color: rgba(45, 212, 191, 0.5);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.6), 0 0 30px rgba(15, 118, 110, 0.2);
+            background: rgba(15, 23, 42, 0.6);
+        }
+
+        .module-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 50% -20%, rgba(255,255,255,0.1), transparent 70%);
+            opacity: 0; transition: var(--transition-smooth); pointer-events: none;
+        }
+
+        .module-card:hover::before { opacity: 1; }
+
+        .module-icon {
+            width: 64px; height: 64px;
+            border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem;
+            margin-bottom: 24px;
+            transition: var(--transition-smooth);
+            position: relative;
+            z-index: 2;
+        }
+
+        .module-card:hover .module-icon { transform: scale(1.15) rotate(-5deg); }
+
+        .icon-dash { background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(30, 58, 138, 0.5)); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+        .icon-assets { background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(4, 120, 87, 0.5)); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+        .icon-others { background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(180, 83, 9, 0.5)); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+        .icon-users { background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(109, 40, 217, 0.5)); color: #a78bfa; border: 1px solid rgba(139,92,246,0.3); }
+        .icon-docs { background: linear-gradient(135deg, rgba(236, 72, 153, 0.2), rgba(190, 24, 93, 0.5)); color: #f472b6; border: 1px solid rgba(236,72,153,0.3); }
+        .icon-admin { background: linear-gradient(135deg, rgba(100, 116, 139, 0.2), rgba(51, 65, 85, 0.5)); color: #94a3b8; border: 1px solid rgba(100,116,139,0.3); }
+
+        .module-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 8px; z-index: 2; position: relative; }
+        .module-desc { font-size: 0.875rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px; flex: 1; z-index: 2; position: relative; }
+        
+        .module-metric {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 12px; background: rgba(255,255,255,0.05);
+            border-radius: 12px; font-size: 0.75rem; font-weight: 600; color: #e2e8f0;
+            width: fit-content; z-index: 2; position: relative;
+        }
+        .metric-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-secondary-light); }
+
+        /* Accesos Rápidos */
+        .quick-actions {
+            margin-top: 60px;
+            text-align: center;
+            animation: fadeInUp 0.8s ease-out 0.6s forwards;
+            opacity: 0;
+            width: 100%;
+        }
+
+        .quick-actions h4 { font-size: 0.875rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 20px; }
+
+        .pills-container { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+
+        .action-pill {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-main);
+            padding: 10px 24px;
+            border-radius: 30px;
+            font-size: 0.875rem; font-weight: 600;
+            cursor: pointer; transition: var(--transition-smooth);
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        .action-pill i { color: var(--color-secondary-light); }
+        .action-pill:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .modules-grid { grid-template-columns: repeat(2, 1fr); }
+            .welcome-title { font-size: 3rem; }
+        }
+        @media (max-width: 768px) {
+            .modules-grid { grid-template-columns: 1fr; }
+            .welcome-title { font-size: 2.5rem; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="ambient-light"></div>
+    <div class="ambient-light-2"></div>
+    <div class="grid-pattern"></div>
+
+    <header class="hub-header">
+        <a href="#" class="logo">
+            <div class="logo-icon">X</div>
+            <div class="logo-text">AXVOS</div>
+        </a>
+        <button class="profile-btn">
+            <img src="https://ui-avatars.com/api/?name=Admin+TI&background=0f766e&color=fff" class="profile-avatar" alt="Avatar">
+            <span>Andrés Mendoza</span>
+            <i class="fa-solid fa-chevron-down" style="font-size: 0.75rem; margin-left: 4px; color: var(--text-muted);"></i>
+        </button>
+    </header>
+
+    <main class="hub-main">
+        <div class="welcome-section">
+            <div class="date-badge" id="currentDate">Cargando fecha...</div>
+            <h1 class="welcome-title">Bienvenido a tu Hub</h1>
+            <p class="welcome-subtitle">Control total y visión panorámica del ecosistema tecnológico de tu organización. Selecciona un módulo para comenzar.</p>
+        </div>
+
+        <div class="modules-grid">
+            
+            <a href="dashboard.html" class="module-card">
+                <div class="module-icon icon-dash"><i class="fa-solid fa-chart-line"></i></div>
+                <h2 class="module-title">Dashboard Analytics</h2>
+                <p class="module-desc">Métricas en tiempo real, KPIs globales y estado general del inventario en un solo vistazo.</p>
+                <div class="module-metric"><div class="metric-dot" style="background:#60a5fa"></div>4 Alertas activas</div>
+            </a>
+
+            <a href="activos.html" class="module-card">
+                <div class="module-icon icon-assets"><i class="fa-solid fa-laptop-code"></i></div>
+                <h2 class="module-title">Activos TI</h2>
+                <p class="module-desc">Catálogo completo de computadores, móviles, servidores y licencias de software corporativo.</p>
+                <div class="module-metric"><div class="metric-dot" style="background:#34d399"></div>1,248 Equipos</div>
+            </a>
+
+            <a href="#" class="module-card">
+                <div class="module-icon icon-others"><i class="fa-solid fa-couch"></i></div>
+                <h2 class="module-title">Otros Activos</h2>
+                <p class="module-desc">Mobiliario, vehículos, herramientas y equipamiento general de todas las sedes.</p>
+                <div class="module-metric"><div class="metric-dot" style="background:#fbbf24"></div>845 Elementos</div>
+            </a>
+
+            <a href="#" class="module-card">
+                <div class="module-icon icon-users"><i class="fa-solid fa-users"></i></div>
+                <h2 class="module-title">Colaboradores</h2>
+                <p class="module-desc">Directorio de personal, perfiles, historial de asignaciones y responsabilidades firmadas.</p>
+                <div class="module-metric"><div class="metric-dot" style="background:#a78bfa"></div>412 Usuarios</div>
+            </a>
+
+            <a href="#" class="module-card">
+                <div class="module-icon icon-docs"><i class="fa-solid fa-file-signature"></i></div>
+                <h2 class="module-title">Documentos y Actas</h2>
+                <p class="module-desc">Generación automática de actas de entrega, devolución, políticas de uso y firmas digitales.</p>
+                <div class="module-metric"><div class="metric-dot" style="background:#f472b6"></div>12 Pendientes</div>
+            </a>
+
+            <a href="#" class="module-card">
+                <div class="module-icon icon-admin"><i class="fa-solid fa-gear"></i></div>
+                <h2 class="module-title">Administración</h2>
+                <p class="module-desc">Configuración del sistema, roles, permisos, integraciones y personalización global.</p>
+                <div class="module-metric"><div class="metric-dot" style="background:#94a3b8"></div>Sistema Óptimo</div>
+            </a>
+
+        </div>
+
+        <div class="quick-actions">
+            <h4>Accesos Rápidos</h4>
+            <div class="pills-container">
+                <button class="action-pill"><i class="fa-solid fa-plus"></i> Nuevo Activo</button>
+                <button class="action-pill"><i class="fa-solid fa-right-left"></i> Nueva Asignación</button>
+                <button class="action-pill"><i class="fa-solid fa-file-pdf"></i> Generar Acta</button>
+                <button class="action-pill"><i class="fa-solid fa-wrench"></i> Reportar Falla</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Set current date
+        const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        let currentDate = new Date().toLocaleDateString('es-ES', dateOptions);
+        currentDate = currentDate.charAt(0).toUpperCase() + currentDate.slice(1);
+        document.getElementById('currentDate').innerText = currentDate;
+    </script>
+</body>
+</html>

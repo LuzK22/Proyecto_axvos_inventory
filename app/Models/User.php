@@ -118,8 +118,8 @@ class User extends Authenticatable
 
     // ── Bloqueo de cuenta ───────────────────────────────────────────
 
-    const MAX_LOGIN_ATTEMPTS = 3;
-    const LOCKOUT_MINUTES    = 30;
+    const MAX_LOGIN_ATTEMPTS = 5;   // Intentos antes de bloquear
+    const LOCKOUT_MINUTES    = 5;   // Minutos de bloqueo (admin puede desbloquear manualmente)
 
     /** ¿La cuenta está bloqueada actualmente? */
     public function isLocked(): bool
@@ -160,10 +160,7 @@ class User extends Authenticatable
     /** Desbloqueo manual (por Admin). */
     public function unlock(): void
     {
-        $this->update([
-            'failed_login_attempts' => 0,
-            'locked_until'          => null,
-        ]);
+        $this->resetLoginAttempts();
     }
 
     /** La contraseña lleva más de N días sin cambiar */

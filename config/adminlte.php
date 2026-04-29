@@ -378,8 +378,7 @@ return [
 
     ['header' => 'ADMINISTRACIÓN', 'can' => 'users.manage'],
 
-    ['text' => 'Administración', 'icon' => 'fas fa-cog',          'route' => 'admin.hub',          'can' => 'users.manage'],
-    ['text' => 'Respaldo',       'icon' => 'fas fa-database',     'route' => 'admin.backup.index', 'can' => 'users.manage', 'icon_color' => 'cyan'],
+    ['text' => 'Administración', 'icon' => 'fas fa-cog', 'route' => 'admin.hub', 'can' => 'users.manage'],
 
     /*
     |--------------------------------------------------------------------------

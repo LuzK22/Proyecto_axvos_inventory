@@ -168,7 +168,7 @@
                         <a href="{{ route('admin.acta-templates.ti') }}" class="btn btn-sm btn-primary">
                             <i class="fas fa-laptop mr-1"></i> TI
                         </a>
-                        <a href="{{ route('admin.acta-templates.otro') }}" class="btn btn-sm" style="background:#7c3aed;color:#fff;">
+                        <a href="{{ route('admin.acta-templates.otro') }}" class="btn btn-sm btn-primary">
                             <i class="fas fa-box mr-1"></i> OTRO
                         </a>
                         <a href="{{ route('admin.acta-templates.mixta') }}" class="btn btn-sm btn-success">
@@ -393,8 +393,7 @@
         {{-- ■ Botón guardar (sticky) ───────────────────────────────────── --}}
         <div class="card shadow-sm" style="position:sticky;top:70px;">
             <div class="card-body p-3">
-                <button type="submit" class="btn btn-block font-weight-bold"
-                        style="background:linear-gradient(135deg,#0d1b2a,#1a3050);color:#fff;padding:12px;">
+                <button type="submit" class="btn btn-primary btn-block">
                     <i class="fas fa-save mr-2"></i> Guardar Configuración
                 </button>
                 <a href="{{ route('dashboard') }}" class="btn btn-block btn-outline-secondary btn-sm mt-2">

@@ -29,12 +29,16 @@ class AssetTransitionController extends Controller
         $pivot = AssignmentAsset::where('asset_id', $asset->id)
             ->whereNull('returned_at')
             ->latest()
-            ->firstOrFail();
+            ->first();
+
+        if (!$pivot) {
+            return back()->with('error', "El activo {$asset->internal_code} no tiene una asignación activa para retirar.");
+        }
 
         $assignment = $pivot->assignment;
 
         DB::transaction(function () use ($asset, $pivot, $assignment, $request) {
-            $availableStatus = Status::where('name', 'Disponible')->firstOrFail();
+            $availableStatus = Status::resolve('Disponible');
 
             // Marcamos la fila pivot como devuelta
             $pivot->update([
@@ -70,7 +74,7 @@ class AssetTransitionController extends Controller
         // Si estaba asignado lo desvinculamos antes de cambiar estado
         $this->detachFromAssignment($asset, $request->notes);
 
-        $status = Status::where('name', 'Mantenimiento')->firstOrFail();
+        $status = Status::resolve('Mantenimiento');
 
         AssetEvent::log($asset, 'mantenimiento', 'Mantenimiento', [
             'notes' => $request->notes,
@@ -95,7 +99,7 @@ class AssetTransitionController extends Controller
 
         $this->detachFromAssignment($asset, $request->notes);
 
-        $status = Status::where('name', 'En Garantía')->firstOrFail();
+        $status = Status::resolve('En Garantía');
 
         // Concatenamos el proveedor en las notas para tener trazabilidad
         AssetEvent::log($asset, 'garantia', 'En Garantía', [
@@ -122,7 +126,7 @@ class AssetTransitionController extends Controller
 
         $this->detachFromAssignment($asset, $request->notes);
 
-        $status = Status::where('name', 'En Traslado')->firstOrFail();
+        $status = Status::resolve('En Traslado');
 
         DB::transaction(function () use ($asset, $request, $status) {
             $oldBranch = $asset->branch?->name ?? 'Sin sede';
@@ -151,7 +155,7 @@ class AssetTransitionController extends Controller
     */
     public function arrivalConfirm(Request $request, Asset $asset)
     {
-        $available = Status::where('name', 'Disponible')->firstOrFail();
+        $available = Status::resolve('Disponible');
 
         AssetEvent::log($asset, 'disponible', 'Disponible', [
             'notes' => 'Llegada confirmada tras traslado.',
@@ -160,6 +164,34 @@ class AssetTransitionController extends Controller
         $asset->update(['status_id' => $available->id]);
 
         return back()->with('success', "Activo {$asset->internal_code} confirmado como recibido. Ahora está Disponible.");
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DISPONIBLE (Mantenimiento/Garantía → Disponible)
+    | Se usa cuando el activo fue reparado o liberado por garantía
+    |--------------------------------------------------------------------------
+    */
+    public function toAvailable(Request $request, Asset $asset)
+    {
+        $request->validate(['notes' => 'nullable|string|max:500']);
+
+        $currentStatus = (string) ($asset->status?->name ?? '');
+        $allowedFrom = ['Mantenimiento', 'En Garantía', 'En Garantia'];
+
+        if (!in_array($currentStatus, $allowedFrom, true)) {
+            return back()->with('error', 'Solo se puede marcar Disponible un activo en Mantenimiento o Garantía.');
+        }
+
+        $available = Status::resolve('Disponible');
+
+        AssetEvent::log($asset, 'disponible', 'Disponible', [
+            'notes' => trim("Regreso desde {$currentStatus}. " . ($request->notes ?? '')),
+        ]);
+
+        $asset->update(['status_id' => $available->id]);
+
+        return back()->with('success', "Activo {$asset->internal_code} marcado como Disponible.");
     }
 
     /*
@@ -176,7 +208,7 @@ class AssetTransitionController extends Controller
 
         $this->detachFromAssignment($asset, $request->notes);
 
-        $status = Status::where('name', 'Baja')->firstOrFail();
+        $status = Status::resolve('Baja');
 
         $acta = DB::transaction(function () use ($asset, $request, $status) {
             AssetEvent::log($asset, 'baja', 'Baja', [
@@ -246,7 +278,7 @@ class AssetTransitionController extends Controller
 
         $this->detachFromAssignment($asset, $request->notes);
 
-        $status = Status::where('name', 'Donado')->firstOrFail();
+        $status = Status::resolve('Donado');
 
         $acta = DB::transaction(function () use ($asset, $request, $status) {
             AssetEvent::log($asset, 'donacion', 'Donado', [
@@ -299,7 +331,7 @@ class AssetTransitionController extends Controller
 
         $this->detachFromAssignment($asset, $request->notes);
 
-        $status = Status::where('name', 'Vendido')->firstOrFail();
+        $status = Status::resolve('Vendido');
 
         $acta = DB::transaction(function () use ($asset, $request, $status) {
             $valueNote = $request->sale_value ? " Valor: $" . number_format($request->sale_value, 2) . "." : '';

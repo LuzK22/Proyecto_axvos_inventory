@@ -70,34 +70,25 @@
                         </span>
                     @endif
                 </h6>
-                <div class="d-flex align-items-center gap-1">
-                    {{-- Botón volver al expediente (solo si tiene colaborador y no es acta de préstamo) --}}
+                <div class="d-flex align-items-center" style="gap:.4rem;">
                     @if($recipient && !$isLoanActa)
                         <a href="{{ route('tech.expediente.show', $recipient) }}"
-                           class="btn btn-sm btn-outline-primary mr-1" title="Ver expediente TI">
+                           class="btn btn-sm btn-outline-primary" title="Ver expediente TI">
                             <i class="fas fa-folder-open mr-1"></i> Expediente
                         </a>
                     @elseif($isLoanActa && $acta->loan_id)
                         @php $loanRoute = $acta->loan?->asset?->type?->category === 'TI' ? 'tech.loans.show' : 'assets.loans.show'; @endphp
                         <a href="{{ route($loanRoute, $acta->loan_id) }}"
-                           class="btn btn-sm btn-outline-primary mr-1" title="Ver préstamo">
-                            <i class="fas fa-handshake mr-1"></i> Ver Préstamo
+                           class="btn btn-sm btn-outline-primary" title="Ver préstamo">
+                            <i class="fas fa-handshake mr-1"></i> Préstamo
                         </a>
                     @endif
-                    <a href="{{ route('actas.preview', $acta) }}" target="_blank"
-                       class="btn btn-sm btn-outline-secondary mr-1" title="Vista previa PDF">
-                        <i class="fas fa-eye mr-1"></i> Vista previa
-                    </a>
-                    <a href="{{ route('actas.pdf', $acta) }}"
-                       class="btn btn-sm btn-outline-secondary mr-1" title="Descargar PDF">
-                        <i class="fas fa-file-pdf mr-1"></i> PDF
-                    </a>
                     @if($acta->status !== \App\Models\Acta::STATUS_COMPLETADA && $acta->status !== \App\Models\Acta::STATUS_ANULADA)
                         <form method="POST" action="{{ route('actas.void', $acta) }}"
                               onsubmit="return confirm('¿Anular este acta?')">
                             @csrf @method('PATCH')
                             <button class="btn btn-sm btn-outline-danger" title="Anular acta">
-                                <i class="fas fa-ban"></i>
+                                <i class="fas fa-ban mr-1"></i> Anular
                             </button>
                         </form>
                     @endif
@@ -194,141 +185,157 @@
             </div>
         </div>
 
-        <div class=”card shadow-sm mb-3” style=”border-top:3px solid #2563eb;”>
-            <div class=”card-header py-2 d-flex align-items-center justify-content-between”>
-                <h6 class=”mb-0 font-weight-bold”>
-                    <i class=”fas fa-edit mr-1 text-primary”></i> Completar datos del acta
-                </h6>
-                @if($template && $totalAssets > 0)
-                    <span class=”badge badge-success” style=”font-size:.7rem;”>
-                        <i class=”fas fa-robot mr-1”></i>
-                        {{ $totalAssets }} activo{{ $totalAssets !== 1 ? 's' : '' }} detectado{{ $totalAssets !== 1 ? 's' : '' }}
-                    </span>
+        {{-- Estado de datos del acta: barra compacta, sin detallar los valores --}}
+        @if($template)
+        <div class=”d-flex align-items-center px-1 mb-3” style=”gap:.5rem;font-size:.8rem;”>
+            <i class=”fas fa-robot text-success”></i>
+            <span class=”text-muted”>
+                AXVOS detectó
+                <strong class=”text-dark”>{{ $totalAssets }} activo{{ $totalAssets !== 1 ? 's' : '' }}</strong>
+                @if($editableFields->isNotEmpty())
+                    y <strong class=”text-warning”>{{ $editableFields->count() }} campo{{ $editableFields->count() !== 1 ? 's' : '' }} pendiente{{ $editableFields->count() !== 1 ? 's' : '' }}</strong>.
+                @else
+                    — plantilla lista.
                 @endif
+            </span>
+            @if($editableFields->isNotEmpty() && !in_array($acta->status, [\App\Models\Acta::STATUS_COMPLETADA, \App\Models\Acta::STATUS_ANULADA]))
+                <a href=”#campos-pendientes” class=”ml-auto text-primary” style=”font-size:.75rem;white-space:nowrap;”>
+                    <i class=”fas fa-chevron-down mr-1”></i>Completar
+                </a>
+            @endif
+        </div>
+
+        {{-- Formulario de campos manuales (solo si los hay y el acta no está cerrada) --}}
+        @if($editableFields->isNotEmpty() && !in_array($acta->status, [\App\Models\Acta::STATUS_COMPLETADA, \App\Models\Acta::STATUS_ANULADA]))
+        <div id=”campos-pendientes” class=”card shadow-sm mb-3” style=”border-left:3px solid #f59e0b;”>
+            <div class=”card-header py-2”>
+                <h6 class=”mb-0 font-weight-bold” style=”font-size:.82rem;”>
+                    <i class=”fas fa-pencil-alt mr-1 text-warning”></i> Campos pendientes
+                </h6>
             </div>
             <div class=”card-body”>
-                @if(!$template)
-                    <div class=”alert alert-warning mb-0”>
-                        <i class=”fas fa-exclamation-triangle mr-1”></i>
-                        No hay plantilla activa para este tipo de acta.
-                        <a href="{{ match (strtoupper($acta->asset_category ?? 'TI')) { 'OTRO' => route('admin.acta-templates.otro'), 'ALL' => route('admin.acta-templates.mixta'), default => route('admin.acta-templates.ti') } }}"
-                           class="alert-link">
-                            Ir a Plantillas de Acta
-                        </a>
-                        <a href=”{{ route('admin.acta-templates.create.ti') }}” class=”alert-link”>Sube una plantilla</a>
-                        con marcadores <code>@{{campo}}</code> y AXVOS la configurará automáticamente.
-                    </div>
-                @elseif(in_array($acta->status, [\App\Models\Acta::STATUS_COMPLETADA, \App\Models\Acta::STATUS_ANULADA]))
-                    <div class=”alert alert-light border mb-0”>
-                        <i class=”fas fa-lock mr-1 text-muted”></i>
-                        Acta cerrada — edición bloqueada.
-                    </div>
-                @else
-                    {{-- Datos auto-completados (solo lectura) --}}
-                    @if($autoPreview->isNotEmpty())
-                    <div class=”mb-3 p-3 rounded” style=”background:#f0fdf4;border:1px solid #bbf7d0;”>
-                        <p class=”mb-2” style=”font-size:.75rem;text-transform:uppercase;color:#166534;font-weight:600;”>
-                            <i class=”fas fa-robot mr-1”></i> Completado automáticamente por AXVOS
-                        </p>
-                        <div class=”row”>
-                            @foreach($autoPreview->take(10) as $ap)
-                            <div class=”col-md-6 mb-1”>
-                                <small class=”text-muted d-block” style=”font-size:.7rem;”>{{ $ap['label'] }}</small>
-                                <span style=”font-size:.82rem;font-weight:500;”>{{ $ap['value'] ?: '—' }}</span>
-                            </div>
-                            @endforeach
-                        </div>
-                    </div>
-                    @endif
-
-                    {{-- Campos manuales (el gestor los completa) --}}
-                    @if($editableFields->isNotEmpty())
-                    <form method=”POST” action=”{{ route('actas.fields.update', $acta) }}”>
-                        @csrf
-                        <p class=”mb-2” style=”font-size:.75rem;text-transform:uppercase;color:#92400e;font-weight:600;”>
-                            <i class=”fas fa-pencil-alt mr-1”></i> Completa estos datos
-                        </p>
-                        <div class=”row”>
-                            @foreach($editableFields as $field)
-                                <div class=”col-md-{{ $field['input_type'] === 'textarea' ? '12' : '6' }}”>
-                                    <div class=”form-group”>
-                                        <label class=”font-weight-bold” style=”font-size:.82rem;”>{{ $field['label'] }}</label>
-                                        @if($field['input_type'] === 'textarea')
-                                            <textarea name=”fields[{{ $field['key'] }}]” rows=”3”
-                                                      class=”form-control form-control-sm”>{{ old('fields.'.$field['key'], $field['value']) }}</textarea>
-                                        @else
-                                            <input type=”{{ $field['input_type'] }}”
-                                                   name=”fields[{{ $field['key'] }}]”
-                                                   class=”form-control form-control-sm”
-                                                   value=”{{ old('fields.'.$field['key'], $field['value']) }}”>
-                                        @endif
-                                    </div>
+                <form method=”POST” action=”{{ route('actas.fields.update', $acta) }}”>
+                    @csrf
+                    <div class=”row”>
+                        @foreach($editableFields as $field)
+                            <div class=”col-md-{{ $field['input_type'] === 'textarea' ? '12' : '6' }}”>
+                                <div class=”form-group mb-2”>
+                                    <label class=”text-muted mb-1 d-block” style=”font-size:.75rem;”>{{ $field['label'] }}</label>
+                                    @if($field['input_type'] === 'textarea')
+                                        <textarea name=”fields[{{ $field['key'] }}]” rows=”2”
+                                                  class=”form-control form-control-sm”>{{ old('fields.'.$field['key'], $field['value']) }}</textarea>
+                                    @else
+                                        <input type=”{{ $field['input_type'] }}”
+                                               name=”fields[{{ $field['key'] }}]”
+                                               class=”form-control form-control-sm”
+                                               value=”{{ old('fields.'.$field['key'], $field['value']) }}”>
+                                    @endif
                                 </div>
-                            @endforeach
-                        </div>
-                        <button class=”btn btn-primary btn-sm”>
-                            <i class=”fas fa-save mr-1”></i> Guardar y generar documento
-                        </button>
-                    </form>
-                    @else
-                        <div class=”alert alert-light border mb-0” style=”font-size:.83rem;”>
-                            <i class=”fas fa-check-circle text-success mr-1”></i>
-                            Todos los campos de la plantilla son auto-completados. Puedes generar el PDF directamente.
-                        </div>
-                    @endif
-                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <button class=”btn btn-sm btn-primary”>
+                        <i class=”fas fa-save mr-1”></i> Guardar campos
+                    </button>
+                </form>
             </div>
         </div>
+        @endif
+        @endif
 
     </div>
 
     {{-- ── Columna lateral: firmas ──────────────────────────── --}}
     <div class="col-lg-4">
 
-        {{-- Excel (plantilla configurable) --}}
-        <div class="card shadow-sm mb-3" style="border-top:3px solid #16a34a;">
+        {{-- ── Documentos del Acta ── --}}
+        <div class="card shadow-sm mb-3" style="border-top:3px solid #0f766e;">
             <div class="card-header py-2">
                 <h6 class="mb-0 font-weight-bold" style="font-size:.85rem;">
-                    <i class="fas fa-file-excel mr-1" style="color:#16a34a;"></i> Excel del Acta
+                    <i class="fas fa-file-alt mr-1" style="color:#0f766e;"></i> Documentos
                 </h6>
             </div>
-            <div class="card-body">
+            <div class="card-body p-0">
 
-                {{-- Paso 1: Generar Excel borrador desde la edición web --}}
-                <p class="text-muted mb-1" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;">
-                    <span class="badge badge-secondary mr-1">1</span> Generar borrador
-                </p>
-                <form method="POST" action="{{ route('actas.excel.draft.generate', $acta) }}" class="mb-2">
-                    @csrf
-                    <button class="btn btn-sm btn-success btn-block"
-                            {{ in_array($acta->status, [\App\Models\Acta::STATUS_COMPLETADA, \App\Models\Acta::STATUS_ANULADA]) ? 'disabled' : '' }}>
-                        <i class="fas fa-magic mr-1"></i> Generar Excel desde edición web
-                    </button>
-                </form>
+                {{-- ── AXVOS (siempre disponible) ── --}}
+                <div class="px-3 py-2 border-bottom">
+                    <p class="mb-2 text-muted" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:600;">
+                        <i class="fas fa-robot mr-1"></i> Formato AXVOS
+                    @if($template)
+                        <p class="mb-3" style="font-size:.78rem;">
+                            <i class="fas fa-check-circle text-success mr-1"></i>
+                            <strong>{{ $template->name }}</strong>
+                        </p>
 
-                @if($acta->xlsx_draft_path)
-                    <a href="{{ route('actas.excel.draft.download', $acta) }}" class="btn btn-sm btn-outline-success btn-block mb-3">
-                        <i class="fas fa-download mr-1"></i> Descargar Excel borrador
-                    </a>
+                        {{-- Paso 1 --}}
+                        <div class="d-flex align-items-center mb-1" style="gap:.5rem;">
+                            <span class="badge badge-secondary" style="font-size:.65rem;min-width:18px;">1</span>
+                            <span style="font-size:.75rem;color:#6c757d;">Editar en Excel</span>
+                        </div>
+                        {{-- Botón Excel: siempre activo si hay plantilla y no está anulada --}}
+                        @if($acta->xlsx_draft_path && $acta->status !== \App\Models\Acta::STATUS_ANULADA)
+                            <div class="d-flex mb-3" style="gap:.4rem;">
+                                <a href="{{ route('actas.excel.onlyoffice', $acta) }}"
+                                   class="btn btn-sm btn-primary flex-fill">
+                                    <i class="fas fa-file-excel mr-1"></i> Abrir en Excel
+                                </a>
+                                <form method="POST" action="{{ route('actas.excel.draft.generate', $acta) }}" style="margin:0;">
+                                    @csrf
+                                    <input type="hidden" name="open_editor" value="1">
+                                    <button class="btn btn-sm btn-outline-primary" title="Regenerar Excel desde plantilla">
+                                        <i class="fas fa-redo"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        @elseif($acta->status !== \App\Models\Acta::STATUS_ANULADA)
+                            <form method="POST" action="{{ route('actas.excel.draft.generate', $acta) }}" class="mb-3">
+                                @csrf
+                                <input type="hidden" name="open_editor" value="1">
+                                <button class="btn btn-sm btn-primary btn-block">
+                                    <i class="fas fa-file-excel mr-1"></i> Generar y abrir en Excel
+                                </button>
+                            </form>
+                        @endif
 
-                    {{-- Paso 2: Generar PDF final desde el borrador --}}
-                    <p class="text-muted mb-1" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;">
-                        <span class="badge badge-secondary mr-1">2</span> Generar PDF final
-                    </p>
-                    <form method="POST" action="{{ route('actas.pdf.final.generate', $acta) }}" class="mb-2">
-                        @csrf
-                        <button class="btn btn-sm btn-danger btn-block">
-                            <i class="fas fa-file-pdf mr-1"></i> Generar PDF final (desde Excel)
-                        </button>
-                    </form>
-                @endif
+                        {{-- Paso 2: PDF — disponible si hay xlsx O se puede generar directo --}}
+                        <div class="d-flex align-items-center mb-1" style="gap:.5rem;">
+                            <span class="badge badge-secondary" style="font-size:.65rem;min-width:18px;">2</span>
+                            <span style="font-size:.75rem;color:#6c757d;">Generar PDF con plantilla</span>
+                        </div>
+                        @if($acta->status !== \App\Models\Acta::STATUS_ANULADA)
+                        <form method="POST" action="{{ route('actas.pdf.desde-plantilla', $acta) }}" class="mb-2">
+                            @csrf
+                            <button class="btn btn-sm btn-success btn-block"
+                                    {{ !$acta->xlsx_draft_path ? 'disabled' : '' }}
+                                    title="{{ !$acta->xlsx_draft_path ? 'Primero genera el Excel (paso 1)' : 'Generar PDF desde el Excel guardado' }}">
+                                <i class="fas fa-file-pdf mr-1"></i> Generar PDF
+                            </button>
+                        </form>
+                        @endif
 
-                @if($acta->pdf_path)
-                    <a href="{{ route('actas.preview', $acta) }}" target="_blank"
-                       class="btn btn-sm btn-outline-secondary btn-block">
-                        <i class="fas fa-eye mr-1"></i> Vista previa PDF
-                    </a>
-                @endif
+                        @if($acta->pdf_path)
+                            <div class="d-flex mt-2" style="gap:.4rem;">
+                                <a href="{{ route('actas.pdf.plantilla.preview', $acta) }}" target="_blank"
+                                   class="btn btn-sm btn-outline-secondary flex-fill">
+                                    <i class="fas fa-eye mr-1"></i> Ver PDF
+                                </a>
+                                <a href="{{ route('actas.pdf.plantilla.download', $acta) }}"
+                                   class="btn btn-sm btn-outline-success flex-fill">
+                                    <i class="fas fa-download mr-1"></i> Descargar
+                                </a>
+                            </div>
+                        @endif
+
+                    @else
+                        <p class="text-muted mb-0" style="font-size:.78rem;">
+                            <i class="fas fa-exclamation-triangle text-warning mr-1"></i>
+                            Sin plantilla configurada.
+                            <a href="{{ route('admin.acta-templates.index') }}" class="text-primary d-block mt-1">
+                                Subir plantilla →
+                            </a>
+                        </p>
+                    @endif
+                </div>
 
             </div>
         </div>
@@ -464,6 +471,41 @@
             </div>
         </div>
 
+        {{-- Modal: Sin plantilla configurada --}}
+        <div class="modal fade" id="noTemplateModal" tabindex="-1" role="dialog" aria-labelledby="noTemplateModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered" role="document">
+                <div class="modal-content">
+                    <div class="modal-header" style="background:#f8f9fa;border-bottom:1px solid #dee2e6;">
+                        <h5 class="modal-title" id="noTemplateModalLabel" style="font-size:.95rem;font-weight:600;">
+                            <i class="fas fa-info-circle text-info mr-2"></i>
+                            Sin plantilla personalizada
+                        </h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body py-4">
+                        <p class="text-muted mb-0" style="font-size:.9rem;line-height:1.6;">
+                            No se ha adjuntado una plantilla personalizada.<br>
+                            Se generará el documento usando el <strong>formato predeterminado de AXVOS</strong>.<br><br>
+                            Si deseas, puedes adjuntar una plantilla personalizada de empresa.
+                        </p>
+                    </div>
+                    <div class="modal-footer" style="border-top:1px solid #dee2e6;gap:.5rem;">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-dismiss="modal">
+                            Cancelar
+                        </button>
+                        <a href="{{ route('admin.acta-templates.create') }}" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-upload mr-1"></i> Adjuntar plantilla
+                        </a>
+                        <button type="button" id="generateAxvosBtn" class="btn btn-sm btn-success">
+                            <i class="fas fa-file-pdf mr-1"></i> Generar con AXVOS
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 </div>
 
@@ -508,12 +550,46 @@
     });
 })();
 
-// Oculta enlace legado con comillas tipogrÃ¡ficas que genera URL invÃ¡lida.
+// Oculta enlace legado con comillas tipográficas que genera URL inválida.
 (function () {
     document.querySelectorAll('a').forEach((a) => {
         if (a.textContent.trim() === 'Sube una plantilla') {
             a.style.display = 'none';
         }
+    });
+})();
+
+// Modal: Sin plantilla - manejar acción de generar AXVOS
+(function () {
+    let axvosAction = 'download'; // default
+    const modal = document.getElementById('noTemplateModal');
+    const generateBtn = document.getElementById('generateAxvosBtn');
+
+    if (!modal || !generateBtn) return;
+
+    // Detectar qué botón abrió el modal
+    modal.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        if (button) {
+            axvosAction = button.getAttribute('data-action') || 'download';
+        }
+    });
+
+    // Generar con AXVOS según la acción seleccionada
+    generateBtn.addEventListener('click', function () {
+        const actaId = {{ $acta->id }};
+        let url;
+
+        if (axvosAction === 'preview') {
+            url = '{{ route("actas.preview", $acta) }}';
+            window.open(url, '_blank');
+        } else {
+            url = '{{ route("actas.pdf", $acta) }}';
+            window.location.href = url;
+        }
+
+        // Cerrar modal
+        $('#noTemplateModal').modal('hide');
     });
 })();
 </script>

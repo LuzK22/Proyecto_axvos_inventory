@@ -163,8 +163,17 @@
                 <div class="form-group" id="provider_row"
                      style="{{ in_array(old('property_type', $asset->property_type), ['LEASING','ALQUILADO']) ? '' : 'display:none;' }}">
                     <label class="font-weight-bold">Proveedor / Empresa Arrendadora</label>
-                    <input type="text" name="provider_name" class="form-control"
-                           value="{{ old('provider_name', $asset->provider_name) }}">
+                    <select name="provider_id" class="form-control">
+                        <option value="">Seleccionar proveedor...</option>
+                        @foreach($providers as $provider)
+                            <option value="{{ $provider->id }}"
+                                {{ old('provider_id', $asset->provider_id) == $provider->id ? 'selected' : '' }}>
+                                {{ $provider->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <input type="hidden" name="provider_name" value="{{ old('provider_name', $asset->provider_name) }}">
+                    @error('provider_id')<small class="text-danger">{{ $message }}</small>@enderror
                 </div>
 
                 <div class="form-group mb-0">
@@ -317,14 +326,14 @@
 function toggleProvider() {
     const val   = document.getElementById('property_type').value;
     const row   = document.getElementById('provider_row');
-    const input = row.querySelector('input');
+    const select = row.querySelector('select');
     if (val === 'LEASING' || val === 'ALQUILADO') {
         row.style.display = '';
-        input.setAttribute('required', 'required');
+        select.setAttribute('required', 'required');
     } else {
         row.style.display = 'none';
-        input.removeAttribute('required');
-        input.value = '';
+        select.removeAttribute('required');
+        select.value = '';
     }
 }
 </script>

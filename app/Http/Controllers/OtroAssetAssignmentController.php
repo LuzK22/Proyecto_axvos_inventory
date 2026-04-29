@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreOtroAssignmentRequest;
 use App\Models\Acta;
 use App\Models\ActaSignature;
 use App\Models\Area;
 use App\Models\Asset;
-use App\Models\AssetEvent;
 use App\Models\Assignment;
 use App\Models\AssignmentAsset;
 use App\Models\Branch;
 use App\Models\Collaborator;
-use App\Models\Status;
+use App\Services\Inventory\AssignmentService;
 use Illuminate\Http\Request;
 
 class OtroAssetAssignmentController extends Controller
@@ -139,74 +139,43 @@ class OtroAssetAssignmentController extends Controller
         ));
     }
 
-    public function store(Request $request)
+    public function store(StoreOtroAssignmentRequest $request, AssignmentService $assignments)
     {
-        $request->validate([
-            'destination_type' => 'required|in:collaborator,jefe,area,pool',
-            'collaborator_id' => 'required_if:destination_type,collaborator|required_if:destination_type,jefe|nullable|exists:collaborators,id',
-            'area_id' => 'required_if:destination_type,area,pool|nullable|exists:areas,id',
-            'assignment_date' => 'required|date',
-            'assets' => 'required|array|min:1',
-            'assets.*' => 'exists:assets,id',
-            'notes' => 'nullable|string|max:500',
-        ], [
-            'collaborator_id.required_if' => 'Selecciona un colaborador o jefe responsable.',
-            'area_id.required_if' => 'Selecciona el area donde quedara el activo.',
-            'assets.required' => 'Selecciona al menos un activo.',
-        ]);
+        $data = $request->validated();
 
-        $collaboratorId = in_array($request->destination_type, ['collaborator', 'jefe'], true)
-            ? $request->collaborator_id
+        $collaboratorId = in_array($data['destination_type'], ['collaborator', 'jefe'], true)
+            ? ($data['collaborator_id'] ?? null)
             : null;
 
-        $areaId = in_array($request->destination_type, ['area', 'pool'], true)
-            ? $request->area_id
+        $areaId = in_array($data['destination_type'], ['area', 'pool'], true)
+            ? ($data['area_id'] ?? null)
             : null;
 
-        $assignedStatus = Status::where('name', 'Asignado')->first();
-
-        $assignment = Assignment::create([
-            'collaborator_id' => $collaboratorId,
-            'area_id' => $areaId,
-            'destination_type' => $request->destination_type,
-            'asset_category' => 'OTRO',
-            'assigned_by' => auth()->id(),
-            'assignment_date' => $request->assignment_date,
-            'work_modality' => $request->work_modality ?? 'presencial',
-            'notes' => $request->notes,
-            'status' => 'activa',
-        ]);
-
-        foreach ($request->assets as $assetId) {
-            $asset = Asset::withoutGlobalScopes()->with('type', 'status')->findOrFail($assetId);
-            abort_unless($asset->type?->category === 'OTRO', 403, 'El activo no pertenece a la categoria OTRO.');
-            abort_if(
-                $asset->assignmentAssets()->whereNull('returned_at')->exists(),
-                422,
-                'Uno de los activos seleccionados ya tiene una asignacion activa.'
-            );
-
-            AssignmentAsset::create([
-                'assignment_id' => $assignment->id,
-                'asset_id' => $assetId,
-                'assigned_at' => now(),
+        try {
+            $assignment = Assignment::create([
+                'collaborator_id'  => $collaboratorId,
+                'area_id'          => $areaId,
+                'destination_type' => $data['destination_type'],
+                'asset_category'   => 'OTRO',
+                'assigned_by'      => auth()->id(),
+                'assignment_date'  => $data['assignment_date'],
+                'work_modality'    => $data['work_modality'] ?? 'presencial',
+                'notes'            => $data['notes'] ?? null,
+                'status'           => 'activa',
             ]);
 
-            if ($assignedStatus) {
-                $asset->update(['status_id' => $assignedStatus->id]);
+            $assignments->attachAssets($assignment, $data['assets'], 'OTRO');
+        } catch (\RuntimeException $e) {
+            if (isset($assignment) && $assignment->exists) {
+                $assignment->delete();
             }
-
-            $asset->refresh()->load('status');
-            AssetEvent::log($asset, 'asignacion', $asset->status?->name ?? 'Asignado', [
-                'assignment_id' => $assignment->id,
-                'collaborator_id' => $assignment->collaborator_id,
-                'notes' => 'Asignacion de Otros Activos registrada.',
-            ]);
+            return back()
+                ->withErrors(['assets' => $e->getMessage()])
+                ->withInput();
         }
 
         // Redirigir al expediente del destinatario con modal post-asignación
-        if (in_array($request->destination_type, ['collaborator', 'jefe'], true) && $collaboratorId) {
-            $collaborator = \App\Models\Collaborator::find($collaboratorId);
+        if (in_array($data['destination_type'], ['collaborator', 'jefe'], true) && $collaboratorId) {
             return redirect()
                 ->route('assets.expediente.collaborator', [
                     'collaborator'     => $collaboratorId,
@@ -216,7 +185,7 @@ class OtroAssetAssignmentController extends Controller
                 ->with('success', 'Asignación creada correctamente.');
         }
 
-        if (in_array($request->destination_type, ['area', 'pool'], true) && $areaId) {
+        if (in_array($data['destination_type'], ['area', 'pool'], true) && $areaId) {
             return redirect()
                 ->route('assets.expediente.area', [
                     'area'             => $areaId,
@@ -256,7 +225,7 @@ class OtroAssetAssignmentController extends Controller
         return view('assets.assignments.return', compact('assignment'));
     }
 
-    public function processReturn(Request $request, Assignment $assignment)
+    public function processReturn(Request $request, Assignment $assignment, AssignmentService $assignments)
     {
         abort_unless($this->isOtroAssignment($assignment), 404);
 
@@ -266,43 +235,23 @@ class OtroAssetAssignmentController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $availableStatus = Status::where('name', 'Disponible')->first();
-
-        $returnedAssignmentAssetIds = [];
-
-        foreach ($request->assets as $aaId) {
-            $aa = AssignmentAsset::with('asset.status')
-                ->where('id', $aaId)
-                ->where('assignment_id', $assignment->id)
-                ->whereNull('returned_at')
-                ->first();
-
-            if (!$aa) {
-                continue;
-            }
-
-            $aa->update([
-                'returned_at' => now(),
-                'return_notes' => $request->notes,
-                'returned_by' => auth()->id(),
-            ]);
-            $returnedAssignmentAssetIds[] = $aa->id;
-
-            if ($availableStatus && $aa->asset) {
-                $aa->asset->update(['status_id' => $availableStatus->id]);
-                $aa->asset->refresh()->load('status');
-            }
-
-            if ($aa->asset) {
-                AssetEvent::log($aa->asset, 'devolucion', $aa->asset->status?->name ?? 'Disponible', [
-                    'assignment_id' => $assignment->id,
-                    'collaborator_id' => $assignment->collaborator_id,
-                    'notes' => $request->notes,
-                ]);
-            }
+        try {
+            $result = $assignments->releaseAssets(
+                $assignment,
+                $request->input('assets', []),
+                'pivot_ids',
+                $request->input('notes'),
+                auth()->id()
+            );
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['assets' => $e->getMessage()])->withInput();
         }
 
-        $assignment->refreshStatus();
+        $returnedAssignmentAssetIds = $result['pivots']->pluck('id')->all();
+
+        if (!empty($returnedAssignmentAssetIds)) {
+            $assignment->refreshStatus();
+        }
 
         if (!empty($returnedAssignmentAssetIds)) {
             $acta = Acta::create([
