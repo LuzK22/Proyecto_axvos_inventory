@@ -2,16 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreAssetTypeRequest;
+use App\Http\Requests\UpdateAssetTypeRequest;
 use App\Models\AssetType;
 use Illuminate\Http\Request;
 
 class AssetTypeController extends Controller
 {
     /**
-     * Listado de tipos por categoría
+     * Listado de tipos por categoría.
+     * Sprint 1: la categoría puede venir como segmento de URL O como default
+     * de ruta (Route::defaults('category', 'TI')) — esto permite el alias tech.types.*.
      */
-    public function index(string $category)
+    public function index(?string $category = null, ?Request $request = null)
     {
+        $category = $this->resolveCategory($category, $request);
         $this->validateCategory($category);
 
         $types = AssetType::where('category', $category)
@@ -24,24 +29,32 @@ class AssetTypeController extends Controller
     /**
      * Formulario crear tipo
      */
-    public function create(string $category)
+    public function create(?string $category = null, ?Request $request = null)
     {
+        $category = $this->resolveCategory($category, $request);
         $this->validateCategory($category);
 
         return view('asset_types.create', compact('category'));
     }
 
     /**
+     * Resuelve la categoría desde el segmento de URL o desde los defaults de ruta.
+     */
+    private function resolveCategory(?string $category, ?Request $request): string
+    {
+        if (is_string($category) && $category !== '') {
+            return $category;
+        }
+        $req = $request ?: request();
+        $fromDefaults = $req?->route()?->defaults['category'] ?? null;
+        return is_string($fromDefaults) && $fromDefaults !== '' ? $fromDefaults : '';
+    }
+
+    /**
      * Guardar tipo
      */
-    public function store(Request $request)
+    public function store(StoreAssetTypeRequest $request)
     {
-        $request->validate([
-            'name'        => 'required|string|max:255',
-            'category'    => 'required|in:TI,OTRO',
-            'subcategory' => 'nullable|string|max:100',
-        ]);
-
         // Generar código automático de 3 letras desde el nombre
         $code = strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $request->name), 0, 3));
 
@@ -76,14 +89,8 @@ class AssetTypeController extends Controller
     /**
      * Actualizar tipo
      */
-    public function update(Request $request, AssetType $assetType)
+    public function update(UpdateAssetTypeRequest $request, AssetType $assetType)
     {
-        $request->validate([
-            'name'        => 'required|string|max:255',
-            'subcategory' => 'nullable|string|max:100',
-            'active'      => 'nullable|boolean',
-        ]);
-
         $assetType->update([
             'name'        => $request->name,
             'subcategory' => $request->filled('subcategory') ? trim($request->subcategory) : null,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AssetReturned;
 use App\Events\AssignmentCreated;
 use App\Http\Requests\StoreTiAssignmentRequest;
 use App\Models\Acta;
@@ -303,6 +304,8 @@ class AssignmentController extends Controller
                 ActaSignature::createResponsibleSignature($acta, auth()->user(), 7);
             }
         });
+
+        event(new AssetReturned($assignment, auth()->id()));
 
         if ($acta) {
             return redirect()

@@ -16,23 +16,17 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
 @section('title', 'Auditoría — ' . $auditCfg['label'])
 
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <div class="d-flex align-items-center" style="gap:14px;">
-        <a href="{{ route('audit.hub') }}" class="btn btn-sm btn-outline-secondary" style="white-space:nowrap;">
-            <i class="fas fa-th-large mr-1"></i> Hub
-        </a>
-        <div class="d-flex align-items-center" style="gap:10px;">
-            <span class="audit-hdr-icon" style="background:{{ $auditCfg['bg'] }};">
-                <i class="fas {{ $auditCfg['icon'] }}" style="color:{{ $auditCfg['color'] }};"></i>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('audit.hub') }}">Auditoría</a></li>
+        <li class="active">
+            <span class="audit-hdr-icon d-inline-flex mr-1" style="width:18px;height:18px;border-radius:4px;background:{{ $auditCfg['bg'] }};vertical-align:middle;">
+                <i class="fas {{ $auditCfg['icon'] }}" style="color:{{ $auditCfg['color'] }};font-size:.65rem;margin:auto;"></i>
             </span>
-            <div>
-                <h1 class="m-0 font-weight-bold" style="font-size:1.25rem;color:#1e293b;letter-spacing:-.01em;">
-                    {{ $auditCfg['label'] }}
-                </h1>
-                <small class="text-muted">{{ $auditCfg['sub'] }}</small>
-            </div>
-        </div>
-    </div>
+            {{ $auditCfg['label'] }}
+        </li>
+    </ul>
     @can('audit.export')
     <div class="d-flex align-items-center" style="gap:6px;">
         <form id="exportForm" method="GET" action="{{ route('audit.export') }}" style="display:inline;">
@@ -44,16 +38,15 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                 @endif
             @endforeach
             <input type="hidden" name="tab" value="{{ $tab }}">
-            {{-- cols[] hidden inputs injected by JS when column filter is active --}}
             <div id="exportColInputs"></div>
-            <button type="submit" id="exportBtn" class="btn btn-sm btn-success">
-                <i class="fas fa-file-csv mr-1"></i> Exportar CSV
+            <button type="submit" id="exportBtn" class="btn-corp btn-corp-success btn-corp-sm">
+                <i class="fas fa-file-csv"></i> Exportar CSV
             </button>
         </form>
         @if(in_array($tab, ['ti','otros']))
         <a href="{{ $tab === 'ti' ? route('tech.reports.niif-export', request()->only(['branch_id','status_id','type_id','property_type','from','to'])) : route('assets.reports.niif-export', request()->only(['branch_id','status_id','type_id','property_type','from','to'])) }}"
-           class="btn btn-sm btn-outline-secondary" title="Exportar NIIF NIC 16">
-            <i class="fas fa-calculator mr-1"></i> NIIF
+           class="btn-corp btn-corp-outline btn-corp-sm" title="Exportar NIIF NIC 16">
+            <i class="fas fa-calculator"></i> NIIF
         </a>
         @endif
     </div>
@@ -63,7 +56,7 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
 
 @section('content')
 
-<div class="card shadow-sm" style="border-top:3px solid {{ $auditCfg['color'] }};border-radius:8px;">
+<div class="corp-card" style="border-top:3px solid {{ $auditCfg['color'] }};">
 
     {{-- ── Toggle categoría: Préstamos y Bajas ──────────────────────── --}}
     @if(in_array($tab, ['prestamos', 'bajas', 'log']))
@@ -95,8 +88,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
     @endif
 
     {{-- ── Filtros ──────────────────────────────────────────────────────── --}}
-    <div class="card-body py-2 border-bottom bg-light">
-        <form method="GET" class="form-inline flex-wrap" style="gap:6px;">
+    <div class="corp-filter-card" style="border-radius:0;border-left:none;border-right:none;margin:0;">
+        <form method="GET" class="d-flex flex-wrap align-items-center" style="gap:8px;">
             <input type="hidden" name="tab" value="{{ $tab }}">
             @if($tab === 'prestamos')
                 <input type="hidden" name="loan_category" value="{{ request('loan_category') }}">
@@ -211,26 +204,25 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
 
             <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm" title="Desde">
             <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm" title="Hasta">
-            <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter mr-1"></i> Filtrar</button>
-            <a href="{{ route('audit.hub', ['tab' => $tab]) }}" class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-times mr-1"></i> Limpiar
+            <button type="submit" class="btn-corp btn-corp-primary btn-corp-sm"><i class="fas fa-filter"></i> Filtrar</button>
+            <a href="{{ route('audit.hub', ['tab' => $tab]) }}" class="btn-corp btn-corp-outline btn-corp-sm">
+                <i class="fas fa-times"></i> Limpiar
             </a>
         </form>
     </div>
 
     {{-- Resultados --}}
-    <div class="card-header py-2 d-flex align-items-center justify-content-between" style="background:{{ $auditCfg['bg'] }}40;">
-        <span class="font-weight-bold" style="color:{{ $auditCfg['color'] }};font-size:.82rem;">
-            <i class="fas {{ $auditCfg['icon'] }} mr-1"></i>{{ $auditCfg['label'] }}
+    <div class="corp-card-header" style="background:{{ $auditCfg['bg'] }}30;">
+        <span class="corp-card-title" style="color:{{ $auditCfg['color'] }};">
+            <i class="fas {{ $auditCfg['icon'] }}"></i>{{ $auditCfg['label'] }}
         </span>
         <div class="d-flex align-items-center" style="gap:10px;">
-            <small class="text-muted">{{ $data->total() }} registro(s) — pág. {{ $data->currentPage() }}/{{ $data->lastPage() }}</small>
+            <span class="bs bs-gray">{{ $data->total() }} reg. — p.{{ $data->currentPage() }}/{{ $data->lastPage() }}</span>
             @if(in_array($tab, ['ti','otros','prestamos','asignaciones','log','bajas']))
             <div class="dropdown" id="colSelectorWrap">
-                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle"
-                        id="colSelectorBtn" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
-                        style="font-size:.74rem;padding:2px 10px;">
-                    <i class="fas fa-columns mr-1"></i> Columnas
+                <button type="button" class="btn-corp btn-corp-outline btn-corp-sm dropdown-toggle"
+                        id="colSelectorBtn" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <i class="fas fa-columns"></i> Columnas
                 </button>
                 <div class="dropdown-menu dropdown-menu-right p-0" id="colDropdownMenu"
                      style="min-width:210px;max-height:320px;overflow-y:auto;"
@@ -241,14 +233,14 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
             @endif
         </div>
     </div>
-    <div class="card-body p-0">
+    <div style="padding:0;">
 
         {{-- Tab: TI / Otros --}}
         @if(in_array($tab, ['ti', 'otros']))
         @php $sub = ($tab === 'otros'); @endphp
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0" id="auditTable">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table" id="auditTable">
+                <thead>
                     <tr>
                         <th data-col="0" class="pl-3">Código</th>
                         <th data-col="1">Tipo</th>
@@ -271,7 +263,7 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         @if($sub)
                         <td data-col="2">
                             @if($asset->type?->subcategory)
-                                <span class="badge badge-light border" style="font-size:.65rem;">{{ $asset->type->subcategory }}</span>
+                                <span class="bs bs-gray" style="font-size:.65rem;">{{ $asset->type->subcategory }}</span>
                             @else <span class="text-muted">—</span>
                             @endif
                         </td>
@@ -289,14 +281,13 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                             @endif
                         </td>
                         <td data-col="{{ $sub ? 8 : 7 }}"><small>{{ $asset->branch?->name ?? '—' }}</small></td>
-                        <td data-col="{{ $sub ? 9 : 8 }}"><span class="badge badge-{{ $asset->property_type === 'PROPIO' ? 'success' : 'info' }}" style="font-size:.62rem;">{{ $asset->property_type }}</span></td>
+                        <td data-col="{{ $sub ? 9 : 8 }}"><span class="bs {{ $asset->property_type === 'PROPIO' ? 'bs-success' : 'bs-info' }}" style="font-size:.62rem;">{{ $asset->property_type }}</span></td>
                         <td data-col="{{ $sub ? 10 : 9 }}"><small class="text-muted">{{ $asset->created_at?->format('d/m/Y') }}</small></td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="{{ $sub ? 11 : 10 }}" class="text-center text-muted py-4">
-                            <i class="fas fa-inbox fa-2x d-block mb-2" style="opacity:.2;"></i>
-                            No hay registros con los filtros aplicados.
+                        <td colspan="{{ $sub ? 11 : 10 }}">
+                            <div class="corp-empty"><i class="fas fa-inbox"></i><h6>Sin resultados</h6><p>No hay registros con los filtros aplicados.</p></div>
                         </td>
                     </tr>
                     @endforelse
@@ -308,8 +299,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
         {{-- Tab: Préstamos --}}
         @if($tab === 'prestamos')
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0" id="auditTable">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table" id="auditTable">
+                <thead>
                     <tr>
                         <th data-col="0" class="pl-3">#</th>
                         <th data-col="1">Cat.</th>
@@ -330,9 +321,9 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         <td data-col="0" class="pl-3"><small>{{ $loan->id }}</small></td>
                         <td data-col="1">
                             @if($cat === 'TI')
-                                <span class="badge badge-primary" style="font-size:.6rem;">TI</span>
+                                <span class="bs bs-primary" style="font-size:.6rem;">TI</span>
                             @elseif($cat === 'OTRO')
-                                <span class="badge" style="background:#ede9fe;color:#6d28d9;font-size:.6rem;border:1px solid #6d28d9;">OTRO</span>
+                                <span class="bs" style="background:#ede9fe;color:#6d28d9;border-color:#c4b5fd;font-size:.6rem;">OTRO</span>
                             @else <span class="text-muted">—</span>
                             @endif
                         </td>
@@ -350,8 +341,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         <td data-col="7"><small class="{{ $loan->status === 'vencido' ? 'text-danger font-weight-bold' : '' }}">{{ $loan->end_date?->format('d/m/Y') }}</small></td>
                         <td data-col="8"><small>{{ $loan->returned_at?->format('d/m/Y') ?? '—' }}</small></td>
                         <td data-col="9">
-                            @php $lc = match($loan->status) { 'activo' => 'success', 'devuelto' => 'secondary', 'vencido' => 'danger', default => 'light' }; @endphp
-                            <span class="badge badge-{{ $lc }}" style="font-size:.65rem;">{{ ucfirst($loan->status) }}</span>
+                            @php $lc = match($loan->status) { 'activo' => 'bs-success', 'devuelto' => 'bs-gray', 'vencido' => 'bs-danger', default => 'bs-gray' }; @endphp
+                            <span class="bs {{ $lc }}" style="font-size:.65rem;">{{ ucfirst($loan->status) }}</span>
                         </td>
                     </tr>
                     @empty
@@ -365,8 +356,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
         {{-- Tab: Asignaciones --}}
         @if($tab === 'asignaciones')
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0" id="auditTable">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table" id="auditTable">
+                <thead>
                     <tr>
                         <th data-col="0" class="pl-3">#</th>
                         <th data-col="1">Colaborador</th>
@@ -384,13 +375,13 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         <td data-col="1"><small class="font-weight-bold">{{ $asn->collaborator?->full_name ?? '—' }}</small></td>
                         <td data-col="2"><small>{{ $asn->collaborator?->branch?->name ?? '—' }}</small></td>
                         <td data-col="3">
-                            <span class="badge badge-secondary" style="font-size:.65rem;">
+                            <span class="bs bs-gray" style="font-size:.65rem;">
                                 {{ $asn->assignmentAssets->count() }} activo(s)
                             </span>
                         </td>
                         <td data-col="4"><small>{{ $asn->assignment_date?->format('d/m/Y') }}</small></td>
                         <td data-col="5">
-                            <span class="badge badge-{{ $asn->status === 'activa' ? 'success' : 'secondary' }}" style="font-size:.65rem;">
+                            <span class="bs {{ $asn->status === 'activa' ? 'bs-success' : 'bs-gray' }}" style="font-size:.65rem;">
                                 {{ ucfirst($asn->status) }}
                             </span>
                         </td>
@@ -407,8 +398,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
         {{-- Tab: Log de Movimientos --}}
         @if($tab === 'log')
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0" id="auditTable">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table" id="auditTable">
+                <thead>
                     <tr>
                         <th data-col="0" class="pl-3">Activo</th>
                         <th data-col="1">Cat.</th>
@@ -426,9 +417,9 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         <td data-col="0" class="pl-3"><code style="font-size:.75rem;">{{ $aa->asset?->internal_code ?? '—' }}</code></td>
                         <td data-col="1">
                             @if($logCat === 'TI')
-                                <span class="badge badge-primary" style="font-size:.6rem;">TI</span>
+                                <span class="bs bs-primary" style="font-size:.6rem;">TI</span>
                             @elseif($logCat === 'OTRO')
-                                <span class="badge" style="background:#ede9fe;color:#6d28d9;font-size:.6rem;border:1px solid #6d28d9;">OTRO</span>
+                                <span class="bs" style="background:#ede9fe;color:#6d28d9;border-color:#c4b5fd;font-size:.6rem;">OTRO</span>
                             @else <span class="text-muted">—</span>
                             @endif
                         </td>
@@ -438,9 +429,9 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         <td data-col="5"><small>{{ $aa->returned_at?->format('d/m/Y H:i') ?? '—' }}</small></td>
                         <td data-col="6">
                             @if($aa->returned_at)
-                                <span class="badge badge-secondary" style="font-size:.65rem;"><i class="fas fa-undo mr-1"></i>Devuelto</span>
+                                <span class="bs bs-gray" style="font-size:.65rem;"><i class="fas fa-undo mr-1"></i>Devuelto</span>
                             @else
-                                <span class="badge badge-success" style="font-size:.65rem;"><i class="fas fa-check mr-1"></i>Asignado</span>
+                                <span class="bs bs-success" style="font-size:.65rem;"><i class="fas fa-check mr-1"></i>Asignado</span>
                             @endif
                         </td>
                     </tr>
@@ -455,8 +446,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
         {{-- Tab: Bajas --}}
         @if($tab === 'bajas')
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0" id="auditTable">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table" id="auditTable">
+                <thead>
                     <tr>
                         <th data-col="0" class="pl-3">Cód. Inventario</th>
                         <th data-col="1">Cód. Activo Fijo</th>
@@ -478,16 +469,16 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         <td data-col="1"><small class="text-muted">{{ $asset->fixed_asset_code ?? '—' }}</small></td>
                         <td data-col="2">
                             @if($asset->type?->category === 'TI')
-                                <span class="badge badge-primary" style="font-size:.6rem;">TI</span>
+                                <span class="bs bs-primary" style="font-size:.6rem;">TI</span>
                             @elseif($asset->type?->category === 'OTRO')
-                                <span class="badge" style="background:#ede9fe;color:#6d28d9;font-size:.6rem;border:1px solid #6d28d9;">OTRO</span>
+                                <span class="bs" style="background:#ede9fe;color:#6d28d9;border-color:#c4b5fd;font-size:.6rem;">OTRO</span>
                             @else <span class="text-muted">—</span>
                             @endif
                         </td>
                         <td data-col="3"><small>{{ $asset->type?->name ?? '—' }}</small></td>
                         <td data-col="4"><small>{{ $asset->brand }} {{ $asset->model }}</small></td>
                         <td data-col="5">
-                            <span class="badge badge-danger" style="font-size:.65rem;">
+                            <span class="bs bs-danger" style="font-size:.65rem;">
                                 {{ $asset->status?->name ?? '—' }}
                             </span>
                         </td>
@@ -508,8 +499,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
         {{-- Tab: Exportaciones --}}
         @if($tab === 'exportaciones')
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table">
+                <thead>
                     <tr>
                         <th class="pl-3">Usuario</th>
                         <th>Módulo exportado</th>
@@ -528,8 +519,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                                 <br><small class="text-muted" style="font-size:.7rem;">{{ $exp->user->email }}</small>
                             @endif
                         </td>
-                        <td><span class="badge badge-light border" style="font-size:.65rem;">{{ $exp->entity_type }}</span></td>
-                        <td><span class="badge badge-success" style="font-size:.65rem;">{{ strtoupper($exp->format) }}</span></td>
+                        <td><span class="bs bs-gray" style="font-size:.65rem;">{{ $exp->entity_type }}</span></td>
+                        <td><span class="bs bs-success" style="font-size:.65rem;">{{ strtoupper($exp->format) }}</span></td>
                         <td><small>{{ number_format($exp->rows_exported) }}</small></td>
                         <td><small class="text-muted">{{ $exp->ip_address ?? '—' }}</small></td>
                         <td>
@@ -548,8 +539,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
         {{-- Tab: Sesiones --}}
         @if($tab === 'sesiones')
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table">
+                <thead>
                     <tr>
                         <th class="pl-3">Usuario</th>
                         <th>Rol</th>
@@ -571,7 +562,7 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                         </td>
                         <td>
                             @foreach($s->user?->roles ?? [] as $role)
-                                <span class="badge badge-secondary" style="font-size:.62rem;">{{ $role->name }}</span>
+                                <span class="bs bs-gray" style="font-size:.62rem;">{{ $role->name }}</span>
                             @endforeach
                         </td>
                         <td><small>{{ $s->user?->branch?->name ?? '—' }}</small></td>
@@ -597,8 +588,8 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
         {{-- Tab: Actividad del Sistema --}}
         @if($tab === 'actividad')
         <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0">
-                <thead class="thead-light" style="font-size:.72rem;text-transform:uppercase;">
+            <table class="corp-table">
+                <thead>
                     <tr>
                         <th class="pl-3">Usuario</th>
                         <th>Descripción</th>
@@ -621,7 +612,7 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
                             <small>{{ $activity->description }}</small>
                         </td>
                         <td>
-                            <span class="badge badge-light border" style="font-size:.65rem;">
+                            <span class="bs bs-gray" style="font-size:.65rem;">
                                 {{ $activity->log_name ?? 'default' }}
                             </span>
                         </td>
@@ -659,12 +650,13 @@ $auditCfg = $auditSections[$tab] ?? $auditSections['ti'];
 
     </div>
     @if($data->hasPages())
-        <div class="card-footer">{{ $data->links() }}</div>
+        <div class="corp-card-footer">{{ $data->withQueryString()->links() }}</div>
     @endif
 </div>
 @stop
 
 @section('css')
+@include('partials._corp-styles')
 <style>
 /* ── Header icon ─────────────────────────────────────── */
 .audit-hdr-icon {

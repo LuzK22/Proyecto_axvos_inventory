@@ -127,6 +127,14 @@ class PermissionsSeeder extends Seeder
             */
             'actas.validate',
 
+            /*
+            |------------------------------------------------------------------
+            | ACTAS — Sprint 1 (lectura vs gestión)
+            |------------------------------------------------------------------
+            */
+            'actas.view',     // Ver actas (lista, show, descargar PDF/Excel, preview)
+            'actas.manage',   // Generar, editar, enviar, anular, firmar internamente
+
         ];
 
         foreach ($permissions as $permission) {

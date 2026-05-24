@@ -53,7 +53,11 @@ class ActaExcelTemplateController extends Controller
         ]);
 
         $file = $request->file('template_file');
-        $ext  = strtolower($file->getClientOriginalExtension());
+        // Usar el MIME validado por Laravel para determinar la extensión real,
+        // ignorando el nombre de archivo proporcionado por el cliente.
+        $mimeToExt = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+                      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx'];
+        $ext  = $mimeToExt[$file->getMimeType()] ?? strtolower($file->getClientOriginalExtension());
         $path = $file->store('acta-templates');
 
         $template = ActaExcelTemplate::create([
@@ -68,7 +72,12 @@ class ActaExcelTemplateController extends Controller
         ]);
 
         // ── Auto-escanear marcadores {{}} ─────────────────────────────────────
-        $detected = $this->autoScanAndCreateFields($template, $ext);
+        try {
+            $detected = $this->autoScanAndCreateFields($template, $ext);
+        } catch (\Throwable $e) {
+            report($e);
+            $detected = 0;
+        }
 
         $msg = $detected > 0
             ? "✅ {$detected} campos detectados automáticamente en la plantilla. Revisa los campos y actívala cuando esté lista."
@@ -92,7 +101,6 @@ class ActaExcelTemplateController extends Controller
     {
         Log::info('ActaExcelTemplateController::update called', [
             'template_id' => $actaExcelTemplate->id,
-            'request_data' => $request->all()
         ]);
 
         $request->validate([
@@ -137,7 +145,9 @@ class ActaExcelTemplateController extends Controller
             $actaExcelTemplate->fields()->delete();
 
             $file              = $request->file('template_file');
-            $ext               = strtolower($file->getClientOriginalExtension());
+            $mimeToExt = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+                          'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx'];
+            $ext               = $mimeToExt[$file->getMimeType()] ?? strtolower($file->getClientOriginalExtension());
             $data['file_path'] = $file->store('acta-templates');
             $data['template_type'] = $ext;
 
@@ -146,7 +156,12 @@ class ActaExcelTemplateController extends Controller
             $actaExcelTemplate->update($data);
 
             // Re-escanear
-            $detected = $this->autoScanAndCreateFields($actaExcelTemplate, $ext);
+            try {
+                $detected = $this->autoScanAndCreateFields($actaExcelTemplate, $ext);
+            } catch (\Throwable $e) {
+                report($e);
+                $detected = 0;
+            }
 
             $msg = $detected > 0
                 ? "✅ Plantilla reemplazada. {$detected} campos detectados automáticamente."

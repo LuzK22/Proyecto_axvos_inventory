@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\LoanCreated;
+use App\Events\LoanReturned;
+use App\Http\Requests\StoreLoanRequest;
 use App\Models\Asset;
 use App\Models\AssetEvent;
 use App\Models\Branch;
@@ -56,26 +59,27 @@ class LoanController extends Controller
         return view('tech.loans.create', compact('assets','collaborators'));
     }
 
-    public function store(Request $request)
+    public function store(StoreLoanRequest $request)
     {
-        $data = $request->validate([
-            'asset_id'        => 'required|exists:assets,id',
-            'collaborator_id' => 'required|exists:collaborators,id',
-            'start_date'      => 'required|date',
-            'end_date'        => 'required|date|after_or_equal:start_date',
-            'notes'           => 'nullable|string|max:1000',
-        ]);
+        $data = $request->validated();
 
         if (Loan::where('asset_id', $data['asset_id'])->whereIn('status',['activo','vencido'])->exists()) {
             return back()->withInput()->withErrors(['asset_id' => 'Este activo ya tiene un préstamo activo.']);
         }
 
-        $loan = Loan::create([...$data, 'status' => 'activo', 'created_by' => Auth::id()]);
+        try {
+            $loan = Loan::create([...$data, 'status' => 'activo', 'created_by' => Auth::id()]);
 
-        $loanAsset = Asset::with('status')->find($data['asset_id']);
-        AssetEvent::log($loanAsset, 'prestamo', $loanAsset->status?->name ?? 'Disponible', [
-            'notes' => "Préstamo TI registrado. Vence: {$loan->end_date->format('d/m/Y')}.",
-        ]);
+            $loanAsset = Asset::with('status')->find($data['asset_id']);
+            AssetEvent::log($loanAsset, 'prestamo', $loanAsset->status?->name ?? 'Disponible', [
+                'notes' => "Préstamo TI registrado. Vence: {$loan->end_date->format('d/m/Y')}.",
+            ]);
+
+            event(new LoanCreated($loan, Auth::id()));
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->withInput()->with('error', 'No se pudo registrar el préstamo. Intente de nuevo.');
+        }
 
         return redirect()->route('tech.loans.show', $loan)
             ->with('success', 'Préstamo registrado correctamente.')
@@ -118,6 +122,8 @@ class LoanController extends Controller
         AssetEvent::log($loan->asset, 'devolucion', $loan->asset->status?->name ?? 'Disponible', [
             'notes' => "Devolución de préstamo TI #{$loan->id}." . ($request->notes ? " {$request->notes}" : ''),
         ]);
+
+        event(new LoanReturned($loan, Auth::id()));
 
         return redirect()->route('tech.loans.index')->with('success', "Préstamo #{$loan->id} registrado como devuelto.");
     }

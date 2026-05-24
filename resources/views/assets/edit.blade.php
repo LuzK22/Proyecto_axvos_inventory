@@ -217,6 +217,19 @@
                         </div>
                     </div>
                 </div>
+                <div class="form-group mb-0 mt-3">
+                    <label class="font-weight-bold">Fecha de Vencimiento de Garantía</label>
+                    <input type="date" name="warranty_expires_at" class="form-control @error('warranty_expires_at') is-invalid @enderror"
+                           value="{{ old('warranty_expires_at', $asset->warranty_expires_at?->format('Y-m-d')) }}"
+                           max="{{ date('Y-m-d', strtotime('+5 years')) }}">
+                    @error('warranty_expires_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="form-group mb-0 mt-2">
+                    <label class="font-weight-bold">Próxima Fecha de Mantenimiento</label>
+                    <input type="date" name="next_maintenance_at" class="form-control @error('next_maintenance_at') is-invalid @enderror"
+                           value="{{ old('next_maintenance_at', $asset->next_maintenance_at?->format('Y-m-d')) }}">
+                    @error('next_maintenance_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
 
                 {{-- ── Campos NIIF NIC 16 ── --}}
                 <hr class="mt-3 mb-2">

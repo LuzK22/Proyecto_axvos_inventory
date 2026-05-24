@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AssetDisposed;
 use App\Models\Asset;
 use App\Models\AssetEvent;
 use App\Models\AssetType;
@@ -14,6 +15,30 @@ use Illuminate\Support\Facades\DB;
 
 class DeletionRequestController extends Controller
 {
+    public function __construct()
+    {
+        // Listados por categoría
+        $this->middleware('can:tech.assets.disposal.view')->only(['techIndex', 'techCreate']);
+        $this->middleware('can:assets.disposal.view')     ->only(['assetsIndex', 'assetsCreate']);
+
+        // Listado admin global y acciones aprobador: necesita cualquiera de los dos permisos
+        $this->middleware(function ($request, $next) {
+            abort_unless(
+                auth()->user()?->canAny(['tech.assets.disposal.approve', 'assets.disposal.approve']),
+                403, 'No tiene permiso para aprobar o rechazar bajas.'
+            );
+            return $next($request);
+        })->only(['index', 'approve', 'reject']);
+
+        // Crear solicitudes — necesita al menos uno de los permisos de solicitud
+        $this->middleware(function ($request, $next) {
+            abort_unless(
+                auth()->user()?->canAny(['tech.assets.disposal.request', 'assets.disposal.request']),
+                403, 'No tiene permiso para solicitar bajas.'
+            );
+            return $next($request);
+        })->only(['store']);
+    }
     /*
     |--------------------------------------------------------------------------
     | VISTAS TECH: listado y formulario de solicitudes para usuarios TI / OTRO
@@ -158,32 +183,39 @@ class DeletionRequestController extends Controller
             );
         }
 
-        DB::transaction(function () use ($deletionRequest) {
-            $asset      = $deletionRequest->asset;
-            $bajaStatus = Status::resolve('Baja');
+        try {
+            DB::transaction(function () use ($deletionRequest) {
+                $asset      = $deletionRequest->asset;
+                $bajaStatus = Status::resolve('Baja');
 
-            $deletionRequest->update([
-                'status'      => DeletionRequest::STATUS_APPROVED,
-                'resolved_by' => auth()->id(),
-                'resolved_at' => now(),
-            ]);
+                $deletionRequest->update([
+                    'status'      => DeletionRequest::STATUS_APPROVED,
+                    'resolved_by' => auth()->id(),
+                    'resolved_at' => now(),
+                ]);
 
-            AssetEvent::log($asset, 'baja', 'Baja', [
-                'notes' => "Baja aprobada. Motivo: {$deletionRequest->reason_label}. {$deletionRequest->notes}",
-            ]);
+                AssetEvent::log($asset, 'baja', 'Baja', [
+                    'notes' => "Baja aprobada. Motivo: {$deletionRequest->reason_label}. {$deletionRequest->notes}",
+                ]);
 
-            $asset->update(['status_id' => $bajaStatus->id]);
+                $asset->update(['status_id' => $bajaStatus->id]);
 
-            activity()
-                ->causedBy(auth()->user())
-                ->performedOn($asset)
-                ->withProperties([
-                    'activo'    => $asset->internal_code,
-                    'motivo'    => $deletionRequest->reason_label,
-                    'categoria' => $asset->type?->category,
-                ])
-                ->log("Baja APROBADA para activo {$asset->internal_code} — motivo: {$deletionRequest->reason_label}");
-        });
+                activity()
+                    ->causedBy(auth()->user())
+                    ->performedOn($asset)
+                    ->withProperties([
+                        'activo'    => $asset->internal_code,
+                        'motivo'    => $deletionRequest->reason_label,
+                        'categoria' => $asset->type?->category,
+                    ])
+                    ->log("Baja APROBADA para activo {$asset->internal_code} — motivo: {$deletionRequest->reason_label}");
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->with('error', 'No se pudo procesar la aprobación. Intente de nuevo.');
+        }
+
+        event(new AssetDisposed($deletionRequest, auth()->id()));
 
         return back()->with('success', 'Solicitud aprobada. El activo fue dado de baja.');
     }

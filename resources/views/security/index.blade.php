@@ -3,20 +3,12 @@
 @section('title', 'Centro de Seguridad')
 
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center flex-wrap" style="gap:8px;">
-    <div class="d-flex align-items-center" style="gap:12px;">
-        <div style="width:40px;height:40px;border-radius:9px;background:rgba(220,38,38,.08);border:1.5px solid rgba(220,38,38,.2);display:flex;align-items:center;justify-content:center;color:#dc2626;font-size:1.15rem;flex-shrink:0;">
-            <i class="fas fa-shield-alt"></i>
-        </div>
-        <div>
-            <h1 class="m-0" style="font-size:1.1rem;font-weight:800;color:var(--ax-text,#1e293b);line-height:1.1;">Centro de Seguridad</h1>
-            <p style="font-size:.72rem;color:var(--ax-text-2,#64748b);margin:1px 0 0;">2FA · Contraseña · Sesiones · Actividad</p>
-        </div>
-    </div>
-    <a href="{{ route('dashboard') }}"
-       style="display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:20px;background:var(--ax-surface,#fff);color:var(--ax-text-2,#64748b);font-size:.74rem;font-weight:600;text-decoration:none;border:1.5px solid var(--ax-border,#e2e8f0);transition:all .15s;"
-       onmouseover="this.style.borderColor='var(--ax-p,#00b4d8)';this.style.color='var(--ax-p,#00b4d8)'"
-       onmouseout="this.style.borderColor='var(--ax-border,#e2e8f0)';this.style.color='var(--ax-text-2,#64748b)'">
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li class="active">Centro de Seguridad</li>
+    </ul>
+    <a href="{{ route('dashboard') }}" class="btn-corp btn-corp-outline btn-corp-sm">
         <i class="fas fa-arrow-left"></i> Dashboard
     </a>
 </div>
@@ -468,6 +460,7 @@
 @stop
 
 @section('css')
+@include('partials._corp-styles')
 @include('partials.hub-css')
 @stop
 

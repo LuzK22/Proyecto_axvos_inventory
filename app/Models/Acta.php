@@ -6,15 +6,25 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\ActaSignature;
 use App\Models\ActaExcelTemplate;
 use App\Models\ActaFieldValue;
 use App\Models\Assignment;
 use App\Models\Collaborator;
 use App\Models\User;
+use App\Models\Concerns\TracksUserChanges;
 
 class Acta extends Model
 {
+    use SoftDeletes, TracksUserChanges;
+
+    protected static function booted()
+    {
+        parent::booted();
+        static::addGlobalScope(new \App\Models\Scopes\ActaScope);
+    }
+
     protected $fillable = [
         'assignment_id',
         'loan_id',              // Préstamo de origen (actas tipo prestamo)
@@ -30,6 +40,7 @@ class Acta extends Model
         'xlsx_draft_path',
         'xlsx_final_path',
         'generated_by',
+        'updated_by',
         'notes',
         'sent_at',
         'completed_at',

@@ -1,0 +1,60 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3']
+
+    name: PHP ${{ matrix.php }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, intl, gd, openssl, bcmath
+          coverage: pcov
+          tools: composer:v2
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: ${{ runner.os }}-php-${{ matrix.php }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-${{ matrix.php }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction --optimize-autoloader
+
+      - name: Copy environment file
+        run: cp .env.example .env || true
+
+      - name: Generate APP_KEY
+        run: php artisan key:generate --ansi
+
+      - name: Run security suite (must pass)
+        run: php artisan test tests/Feature/Security --stop-on-failure
+
+      - name: Run unit suite
+        run: php artisan test --testsuite=Unit
+
+      - name: Run module suite
+        run: php artisan test tests/Feature/Modules
+
+      - name: Run full suite with coverage
+        run: php artisan test --coverage --min=40
+        continue-on-error: true # primera iteración: cobertura aún baja, no bloquea

@@ -1,8 +1,6 @@
 <x-guest-layout>
 
-    {{-- Logo / título --}}
-    <h2 class="text-lg font-semibold text-gray-800 mb-1">Iniciar sesión</h2>
-    <p class="text-sm text-gray-500 mb-5">Ingresa tus credenciales para acceder al sistema.</p>
+    <h2 class="text-lg font-semibold text-gray-800 mb-4">Iniciar sesión</h2>
 
     {{-- Estado de sesión (ej: contraseña restablecida) --}}
     <x-auth-session-status class="mb-4" :status="session('status')" />
@@ -86,13 +84,5 @@
             </x-primary-button>
         </div>
     </form>
-
-    {{-- Nota informativa sobre bloqueo --}}
-    <p class="mt-5 text-center text-xs text-gray-400">
-        <svg class="inline w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
-        </svg>
-        Después de {{ \App\Models\User::MAX_LOGIN_ATTEMPTS }} intentos fallidos, la cuenta se bloquea {{ \App\Models\User::LOCKOUT_MINUTES }} minutos automáticamente.
-    </p>
 
 </x-guest-layout>

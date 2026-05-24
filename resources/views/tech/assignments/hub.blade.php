@@ -3,25 +3,26 @@
 @section('title', 'Asignaciones TI')
 
 @section('content_header')
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-            <li class="breadcrumb-item"><span>Tecnología</span></li>
-            <li class="breadcrumb-item active">Asignaciones TI</li>
-        </ol>
-    </nav>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb" style="list-style:none;padding:0;margin:0;display:flex;gap:4px;font-size:.8rem;color:#64748b;">
+        <li><a href="{{ route('dashboard') }}" style="color:#64748b;text-decoration:none;">Dashboard</a></li>
+        <li style="opacity:.4;margin:0 2px;">/</li>
+        <li style="color:#1e293b;font-weight:600;">Asignaciones TI</li>
+    </ul>
+    <a href="{{ route('dashboard') }}" class="hub-back-btn"><i class="fas fa-arrow-left"></i> Volver</a>
+</div>
 @stop
 
 @section('content')
 
-<div class="admin-section-header mb-4">
+<div class="admin-section-header mod-assign-ti mb-4">
     <div class="d-flex align-items-center">
         <div class="asc-icon mr-3"><i class="fas fa-user-check"></i></div>
         <div class="flex-grow-1">
             <h5 class="asc-title">Asignaciones TI</h5>
             <p class="asc-subtitle">Asigne y gestione activos tecnológicos a colaboradores</p>
         </div>
-        <span class="hub-module-tag hub-tag-ti ml-3">TI</span>
+        <span class="hub-module-tag hub-tag-assign ml-3">Asignaciones</span>
     </div>
 </div>
 

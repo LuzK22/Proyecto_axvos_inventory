@@ -9,6 +9,8 @@ use App\Models\ActaFieldValue;
 use App\Models\ActaSignature;
 use App\Models\Assignment;
 use App\Models\Loan;
+use App\Services\Acta\ActaService;
+use App\Support\SafeHttp;
 use App\Utils\CorporatePdfConverter;
 use App\Utils\SafeXlsxReader;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -20,130 +22,10 @@ use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Symfony\Component\Process\Process;
+use App\Rules\SafeOfficeFile;
 
 class ActaController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | LISTADO DE ACTAS
-    |--------------------------------------------------------------------------
-    */
-
-    /**
-     * Actas pendientes de firma
-     */
-    public function index(Request $request)
-    {
-        $filter   = $request->get('filter', 'all');
-        $typeTab  = $request->get('type', 'all'); // entrega | devolucion | baja | all
-        $category = $request->get('category', null); // 'TI', 'OTRO', or null (all)
-        if (!in_array($category, ['TI', 'OTRO'])) {
-            $category = null;
-        }
-
-        $query = Acta::with(['assignment.collaborator', 'generatedBy', 'signatures'])
-            ->latest();
-
-        // Filtro por estado
-        if ($filter === 'pending') {
-            $query->whereNotIn('status', [Acta::STATUS_COMPLETADA, Acta::STATUS_ANULADA]);
-        } elseif ($filter === 'signed') {
-            $query->where('status', Acta::STATUS_COMPLETADA);
-        } elseif ($filter === 'draft') {
-            $query->where('status', Acta::STATUS_BORRADOR);
-        }
-
-        // Filtro por tipo de acta
-        $validTypes = [Acta::TYPE_ENTREGA, Acta::TYPE_DEVOLUCION, Acta::TYPE_BAJA, 'prestamo'];
-        if (in_array($typeTab, $validTypes)) {
-            $query->where('acta_type', $typeTab);
-        }
-
-        // Filtro por categoría de activo
-        if ($category !== null) {
-            $query->where('asset_category', $category);
-        }
-
-        $actas = $query->paginate(20)->withQueryString();
-
-        // Conteos por tipo para los tabs (filtrados por categoría si aplica)
-        $counts = [
-            'all'                 => Acta::when($category, fn($q) => $q->where('asset_category', $category))->count(),
-            Acta::TYPE_ENTREGA    => Acta::where('acta_type', Acta::TYPE_ENTREGA)->when($category, fn($q) => $q->where('asset_category', $category))->count(),
-            Acta::TYPE_DEVOLUCION => Acta::where('acta_type', Acta::TYPE_DEVOLUCION)->when($category, fn($q) => $q->where('asset_category', $category))->count(),
-            'prestamo'            => Acta::where('acta_type', 'prestamo')->when($category, fn($q) => $q->where('asset_category', $category))->count(),
-            Acta::TYPE_BAJA       => Acta::where('acta_type', Acta::TYPE_BAJA)->when($category, fn($q) => $q->where('asset_category', $category))->count(),
-        ];
-
-        return view('documents.actas.index', compact('actas', 'filter', 'typeTab', 'counts', 'category'));
-    }
-
-    /**
-     * Detalle de un acta
-     */
-    public function show(Acta $acta)
-    {
-        $acta->load([
-            'assignment.collaborator',
-            'assignment.area',
-            'assignment.assignmentAssets.asset.type',
-            'collaborator',             // actas consolidadas (assignment_id nullable)
-            'assignments.collaborator', // pivot acta_assignments
-            'loan.asset.type',          // actas de préstamo
-            'loan.asset.branch',
-            'loan.collaborator',
-            'loan.destinationBranch',
-            'generatedBy',
-            'signatures.signerUser',
-            'fieldValues',
-        ]);
-
-        $template = $acta->activeExcelTemplate();
-        if ($template) {
-            $template->load('fields');
-        }
-
-        $actaAssets = $acta->scopedAssignmentAssets();
-        $manual = $acta->fieldValues->pluck('value', 'field_key')->toArray();
-
-        // Solo mostrar campos NO auto-completados y NO iterables (los que debe completar el gestor)
-        $editableFields = collect($template?->fields ?? [])
-            ->where('is_iterable', false)
-            ->filter(fn($f) => !$f->is_auto)
-            ->reject(fn($f) => $this->isSignaturePlaceholder((string) $f->field_key))
-            ->map(function ($field) use ($acta, $manual) {
-                $default = $manual[$field->field_key] ?? $this->resolveBaseFieldValue($acta, $field->field_key);
-                return [
-                    'key'        => $field->field_key,
-                    'label'      => $field->field_label,
-                    'value'      => $default,
-                    'input_type' => $this->guessFieldInputType($field->field_key, $field->field_label),
-                ];
-            })
-            ->values();
-
-        // Valores auto para mostrar como preview en la vista (solo lectura)
-        $autoPreview = collect($template?->fields ?? [])
-            ->where('is_iterable', false)
-            ->filter(fn($f) => $f->is_auto)
-            ->map(fn($f) => [
-                'label' => $f->field_label,
-                'value' => $this->resolveBaseFieldValue($acta, $f->field_key),
-            ])
-            ->values();
-
-        $mySignature = $acta->signatures->where('signer_user_id', auth()->id())->first()
-            ?? $acta->signatures->where('signer_role', 'responsible')->where('signed_at', null)->first();
-
-        return view('documents.actas.show', compact(
-            'acta',
-            'template',
-            'actaAssets',
-            'editableFields',
-            'autoPreview',
-            'mySignature'
-        ));
-}
 
     /*
     |--------------------------------------------------------------------------
@@ -167,21 +49,21 @@ class ActaController extends Controller
 
         $template = $acta->activeExcelTemplate();
         if (!$template) {
-            return back()->with('error', 'No hay una plantilla activa para este tipo/categoría de acta. Súbela en Admin → Plantillas.');
+            return back()->with('error', 'No hay una plantilla activa para este tipo/categorÃ­a de acta. SÃºbela en Admin â†’ Plantillas.');
         }
 
         $template->load('fields');
 
         $assets = $acta->scopedAssignmentAssets()->values();
         if ($assets->isEmpty()) {
-            return back()->with('error', 'Esta acta no tiene activos de la categoría correspondiente.');
+            return back()->with('error', 'Esta acta no tiene activos de la categorÃ­a correspondiente.');
         }
 
-        // Resolver colaborador (préstamo no tiene assignment)
+        // Resolver colaborador (prÃ©stamo no tiene assignment)
         $collaborator  = $acta->assignment?->collaborator ?? $acta->loan?->collaborator;
         $baseDate      = $acta->assignment?->assignment_date ?? $acta->loan?->start_date;
         $recipientName = $collaborator?->full_name
-            ?? ($acta->assignment?->area ? 'Área: ' . $acta->assignment->area->name : '—');
+            ?? ($acta->assignment?->area ? 'Ãrea: ' . $acta->assignment->area->name : 'â€”');
         $branchName    = $collaborator?->branch?->name
             ?? $acta->assignment?->assignmentAssets->first()?->asset?->branch?->name
             ?? $acta->loan?->asset?->branch?->name
@@ -214,7 +96,7 @@ class ActaController extends Controller
             'responsible_email'     => $acta->generatedBy?->email ?? '',
         ];
 
-        // Valores manuales guardados desde la edición web
+        // Valores manuales guardados desde la ediciÃ³n web
         $manual = $acta->fieldValues->pluck('value', 'field_key')->toArray();
 
         // Combinar: manual tiene prioridad sobre base
@@ -230,9 +112,9 @@ class ActaController extends Controller
         return $this->generateXlsxDraft($acta, $template, $allValues, $assets, $openEditor);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Generación XLSX — búsqueda y reemplazo de {{marcadores}}
-    // ─────────────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // GeneraciÃ³n XLSX â€” bÃºsqueda y reemplazo de {{marcadores}}
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private function generateXlsxDraft(Acta $acta, $template, array $allValues, $assets, bool $openEditor = false)
     {
@@ -243,11 +125,11 @@ class ActaController extends Controller
         
         try {
             $reader = IOFactory::createReader('Xlsx');
-            // NO usar setReadDataOnly(true) - queremos preservar colores, bordes, imágenes
+            // NO usar setReadDataOnly(true) - queremos preservar colores, bordes, imÃ¡genes
             $spreadsheet = $reader->load($templatePath);
         } catch (\Throwable $e) {
             // Si falla la carga directa (plantilla corrupta), intentar con SafeXlsxReader
-            Log::warning('generateXlsxDraft: IOFactory::load falló, intentando SafeXlsxReader', [
+            Log::warning('generateXlsxDraft: IOFactory::load fallÃ³, intentando SafeXlsxReader', [
                 'acta_id' => $acta->id,
                 'error' => $e->getMessage(),
             ]);
@@ -256,7 +138,7 @@ class ActaController extends Controller
         
         $sheet = $spreadsheet->getActiveSheet();
 
-        // ── Paso 1: Detectar la fila de la tabla de activos ──────────────────
+        // â”€â”€ Paso 1: Detectar la fila de la tabla de activos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $iterRowIndex = null;
         $iterColMap   = []; // 'B' => 'asset_serial', etc.
 
@@ -282,7 +164,7 @@ class ActaController extends Controller
             }
         }
 
-        // ── Paso 2: Reemplazar {{marcadores}} no iterables en todas las celdas ─
+        // â”€â”€ Paso 2: Reemplazar {{marcadores}} no iterables en todas las celdas â”€
         foreach ($sheet->getRowIterator() as $rowIndex => $row) {
             if ($rowIndex === $iterRowIndex) {
                 continue; // la fila de activos se trata aparte
@@ -307,13 +189,13 @@ class ActaController extends Controller
                 }, $val);
 
                 if ($newVal !== $val) {
-                    // PRESERVAR FORMATO: setValueExplicit con TYPE_STRING evita reformato automático
+                    // PRESERVAR FORMATO: setValueExplicit con TYPE_STRING evita reformato automÃ¡tico
                     $cell->setValueExplicit($newVal, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                 }
             }
         }
 
-        // ── Paso 3: Llenar tabla de activos ──────────────────────────────────
+        // â”€â”€ Paso 3: Llenar tabla de activos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if ($iterRowIndex !== null) {
             foreach ($assets as $idx => $aa) {
                 $targetRow = $iterRowIndex + $idx;
@@ -322,7 +204,7 @@ class ActaController extends Controller
                 }
             }
         } elseif ($template->assets_start_row) {
-            // Fallback: usar el mapeo clásico de la BD (cell_ref = "B{row}")
+            // Fallback: usar el mapeo clÃ¡sico de la BD (cell_ref = "B{row}")
             $startRow = $template->assets_start_row;
             foreach ($template->fields->where('is_iterable', true) as $field) {
                 foreach ($assets as $idx => $aa) {
@@ -333,20 +215,20 @@ class ActaController extends Controller
             }
         }
 
-        // ── Guardar ──────────────────────────────────────────────────────────
+        // â”€â”€ Guardar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // Autodiligenciado inteligente por etiquetas visibles (sin marcadores).
         $this->fillXlsxByLabelHeuristics($sheet, $allValues, $assets);
 
-        // ── NO insertar firmas en Excel (solo en PDF final) ──
-        // Las firmas se insertarán después de que LibreOffice genere el PDF
-        // usando FPDI para superponer imágenes sin romper el formato
+        // â”€â”€ NO insertar firmas en Excel (solo en PDF final) â”€â”€
+        // Las firmas se insertarÃ¡n despuÃ©s de que LibreOffice genere el PDF
+        // usando FPDI para superponer imÃ¡genes sin romper el formato
         
-        // ── LIMPIAR MARCADORES de firma del Excel para que no aparezcan en PDF ──
+        // â”€â”€ LIMPIAR MARCADORES de firma del Excel para que no aparezcan en PDF â”€â”€
         Log::info('generateXlsxDraft: LLAMANDO cleanSignatureMarkersFromExcel', ['acta_id' => $acta->id]);
         $this->cleanSignatureMarkersFromExcel($sheet, $acta);
 
-        // ── DESBLOQUEAR hojas protegidas y estructura del libro para que
-        // ONLYOFFICE abra el borrador en modo edición.
+        // â”€â”€ DESBLOQUEAR hojas protegidas y estructura del libro para que
+        // ONLYOFFICE abra el borrador en modo ediciÃ³n.
         $this->unprotectSpreadsheet($spreadsheet);
 
         $filename = $acta->acta_number . '-draft.xlsx';
@@ -356,6 +238,8 @@ class ActaController extends Controller
         $tmp    = tempnam(sys_get_temp_dir(), 'acta_xlsx_');
         $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
         $writer->save($tmp);
+        // Reinject VML form controls (checkboxes) lost by PhpSpreadsheet
+        $this->preserveVmlObjects($templatePath, $tmp);
         Storage::put($path, file_get_contents($tmp));
         @unlink($tmp);
 
@@ -368,7 +252,7 @@ class ActaController extends Controller
                     ->with('success', 'Excel generado con formato original. Edita y guarda tus cambios.');
             }
             return redirect()->route('actas.excel.draft.edit', $acta)
-                ->with('success', 'Excel generado. Ahora puedes editarlo en línea.');
+                ->with('success', 'Excel generado. Ahora puedes editarlo en lÃ­nea.');
         }
 
         return redirect()->route('actas.show', $acta)->with('success', 'Documento generado correctamente.');
@@ -388,9 +272,97 @@ class ActaController extends Controller
         $workbookProtection->setWorkbookPassword('');
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Generación DOCX — búsqueda y reemplazo de {{marcadores}}
-    // ─────────────────────────────────────────────────────────────────────────
+    /**
+     * Reinjects VML form controls (checkboxes, option buttons) from the original
+     * template into the PhpSpreadsheet-generated output, which silently drops them.
+     */
+    private function preserveVmlObjects(string $templatePath, string $outputPath): void
+    {
+        try {
+            $tplZip = new \ZipArchive();
+            if ($tplZip->open($templatePath) !== true) {
+                return;
+            }
+
+            $vmlEntries      = [];
+            $relsWithVml     = [];
+            $sheetLegacyTags = [];
+
+            for ($i = 0; $i < $tplZip->numFiles; $i++) {
+                $name = $tplZip->getNameIndex($i);
+
+                if (preg_match('|xl/drawings/vmlDrawing\d+\.vml$|', $name)) {
+                    $vmlEntries[$name] = $tplZip->getFromIndex($i);
+                }
+
+                if (preg_match('|xl/worksheets/_rels/sheet\d+\.xml\.rels$|', $name)) {
+                    $content = $tplZip->getFromIndex($i);
+                    if (str_contains($content, 'vmlDrawing')) {
+                        $relsWithVml[$name] = $content;
+                    }
+                }
+
+                if (preg_match('|xl/worksheets/sheet\d+\.xml$|', $name)) {
+                    $sheetXml = $tplZip->getFromIndex($i);
+                    if (preg_match('/<legacyDrawing\b[^\/]*\/>/i', $sheetXml, $m)) {
+                        $sheetLegacyTags[$name] = $m[0];
+                    }
+                }
+            }
+            $tplZip->close();
+
+            if (empty($vmlEntries)) {
+                return;
+            }
+
+            $outZip = new \ZipArchive();
+            if ($outZip->open($outputPath) !== true) {
+                return;
+            }
+
+            foreach ($vmlEntries as $name => $content) {
+                if ($outZip->locateName($name) !== false) {
+                    $outZip->deleteName($name);
+                }
+                $outZip->addFromString($name, $content);
+            }
+
+            foreach ($relsWithVml as $name => $content) {
+                if ($outZip->locateName($name) !== false) {
+                    $outZip->deleteName($name);
+                }
+                $outZip->addFromString($name, $content);
+            }
+
+            foreach ($sheetLegacyTags as $sheetName => $tag) {
+                $current = $outZip->getFromName($sheetName);
+                if ($current !== false && !str_contains($current, '<legacyDrawing')) {
+                    $patched = str_replace('</worksheet>', $tag . '</worksheet>', $current);
+                    $outZip->deleteName($sheetName);
+                    $outZip->addFromString($sheetName, $patched);
+                }
+            }
+
+            // Register .vml content type if missing
+            $ctypes = $outZip->getFromName('[Content_Types].xml');
+            if ($ctypes !== false && !str_contains($ctypes, 'vmlDrawing')) {
+                $vmlType = '<Default Extension=”vml” ContentType=”application/vnd.openxmlformats-officedocument.vmlDrawing”/>';
+                $ctypes  = str_replace('</Types>', $vmlType . '</Types>', $ctypes);
+                $outZip->deleteName('[Content_Types].xml');
+                $outZip->addFromString('[Content_Types].xml', $ctypes);
+            }
+
+            $outZip->close();
+
+            Log::info('generateXlsxDraft: VML objects preserved', ['vml_files' => array_keys($vmlEntries)]);
+        } catch (\Throwable $e) {
+            Log::warning('generateXlsxDraft: Could not preserve VML objects', ['error' => $e->getMessage()]);
+        }
+    }
+
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // GeneraciÃ³n DOCX â€” bÃºsqueda y reemplazo de {{marcadores}}
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private function generateDocxDraft(Acta $acta, $template, array $allValues, $assets, bool $openEditor = false)
     {
@@ -406,7 +378,7 @@ class ActaController extends Controller
             $replacements['{{' . $key . '}}'] = (string) $value;
         }
 
-        // Reemplazar en secciones/párrafos/tablas
+        // Reemplazar en secciones/pÃ¡rrafos/tablas
         foreach ($phpWord->getSections() as $section) {
             $this->replaceDocxSection($section, $replacements, $assets);
         }
@@ -424,7 +396,7 @@ class ActaController extends Controller
         $acta->update(['xlsx_draft_path' => $path]);
 
         if ($openEditor) {
-            return redirect()->route('actas.show', $acta)->with('info', 'Se generó un borrador Word. La edición en línea aplica para plantillas Excel.');
+            return redirect()->route('actas.show', $acta)->with('info', 'Se generÃ³ un borrador Word. La ediciÃ³n en lÃ­nea aplica para plantillas Excel.');
         }
 
         return redirect()->route('actas.show', $acta)->with('success', 'Documento Word generado correctamente.');
@@ -525,7 +497,7 @@ class ActaController extends Controller
 
     public function editExcelDraft(Acta $acta)
     {
-        // SOLUCIÓN DEFINITIVA: Siempre redirigir a OnlyOffice para ver el Excel REAL con formato
+        // SOLUCIÃ“N DEFINITIVA: Siempre redirigir a OnlyOffice para ver el Excel REAL con formato
         Log::info('editExcelDraft: Redirigiendo a OnlyOffice (Excel real)', ['acta_id' => $acta->id]);
         
         if (!$acta->xlsx_draft_path || !Storage::exists($acta->xlsx_draft_path)) {
@@ -534,7 +506,7 @@ class ActaController extends Controller
                 ->with('error', 'Primero genere el Excel borrador para editarlo.');
         }
         
-        // Redirigir directamente a OnlyOffice (archivo real, no reconstrucción HTML)
+        // Redirigir directamente a OnlyOffice (archivo real, no reconstrucciÃ³n HTML)
         return redirect()->route('actas.excel.onlyoffice', $acta);
     }
 
@@ -571,7 +543,7 @@ class ActaController extends Controller
         Storage::put($acta->xlsx_draft_path, file_get_contents($tmp));
         @unlink($tmp);
 
-        // Si había final/PDF previo, invalidarlo para forzar regeneración con los nuevos cambios.
+        // Si habÃ­a final/PDF previo, invalidarlo para forzar regeneraciÃ³n con los nuevos cambios.
         $this->deleteStoredFilePaths([$acta->xlsx_final_path, $acta->pdf_path]);
         $acta->update([
             'xlsx_final_path' => null,
@@ -581,397 +553,6 @@ class ActaController extends Controller
         return redirect()
             ->route('actas.excel.draft.edit', $acta)
             ->with('success', 'Cambios guardados en el Excel borrador.');
-    }
-
-    public function onlyOfficeEditor(Acta $acta)
-    {
-        if (!$acta->xlsx_draft_path || !Storage::exists($acta->xlsx_draft_path)) {
-            return redirect()
-                ->route('actas.show', $acta)
-                ->with('error', 'Primero genera el Excel borrador para abrir el editor con formato original.');
-        }
-
-        // Calcular preview de campos auto para mostrar en la barra del editor
-        $acta->loadMissing([
-            'assignment.collaborator', 'assignment.area',
-            'loan.collaborator', 'generatedBy', 'fieldValues',
-        ]);
-        $template    = $acta->activeExcelTemplate();
-        $autoPreview = collect();
-        if ($template) {
-            $template->load('fields');
-            $autoPreview = collect($template->fields ?? [])
-                ->where('is_iterable', false)
-                ->filter(fn($f) => $f->is_auto)
-                ->map(fn($f) => [
-                    'label' => $f->field_label,
-                    'value' => $this->resolveBaseFieldValue($acta, $f->field_key),
-                ])
-                ->values();
-        }
-
-        $documentServerUrl = rtrim((string) config('onlyoffice.document_server_url', ''), '/');
-        if ($documentServerUrl === '') {
-            return redirect()
-                ->route('actas.excel.draft.edit', $acta)
-                ->with('warning', 'ONLYOFFICE no está configurado. Se abrió el editor web básico como respaldo.');
-        }
-
-        // Usar token HMAC propio (no signed URL) para que funcione con host.docker.internal
-        $ooToken = $this->generateOoToken($acta->id);
-        $fileUrl     = route('actas.excel.onlyoffice.file',     ['acta' => $acta->id, 'oo_token' => $ooToken], true);
-        $callbackUrl = route('actas.excel.onlyoffice.callback', ['acta' => $acta->id, 'oo_token' => $ooToken], true);
-        $fileUrl     = $this->adaptOnlyOfficeAppUrl($fileUrl);
-
-        // Forzar recarga fresca del archivo en la siguiente sesión del editor.
-        $fileUrl .= '&v=' . time();
-
-        $publicBase = rtrim((string) config('onlyoffice.app_public_url', ''), '/');
-        $useDirectCallback = $publicBase !== '';
-        if ($useDirectCallback) {
-            $callbackUrl = $this->adaptOnlyOfficeAppUrl($callbackUrl);
-        }
-
-        $fileExt = strtolower(pathinfo($acta->xlsx_draft_path, PATHINFO_EXTENSION) ?: 'xlsx');
-        $documentType = match ($fileExt) {
-            'doc', 'docx', 'odt' => 'word',
-            'ppt', 'pptx', 'odp' => 'slide',
-            default              => 'spreadsheet',
-        };
-        $docKey = substr(hash('sha256', implode('|', [
-            $acta->id,
-            $acta->xlsx_draft_path,
-            (string) optional($acta->updated_at)->timestamp,
-            (string) optional($acta->created_at)->timestamp,
-            time(),
-        ])), 0, 20);
-
-        // Guardado manual vía botón "Guardar en AXVOS" con DownloadAs → proxy AXVOS.
-        // Solo habilitar callback directo si hay una URL pública configurada.
-        $editorConfig = [
-            'mode' => 'edit',
-            'lang' => 'es',
-            'user' => [
-                'id'   => (string) auth()->id(),
-                'name' => (string) (auth()->user()->name ?? 'AXVOS'),
-            ],
-            'customization' => [
-                'forcesave'     => $useDirectCallback,
-                'autosave'      => false,
-                'compactHeader' => false,
-                'toolbarNoTabs' => false,
-                'hideRightMenu' => false,
-                'anonymous'     => ['request' => false],
-            ],
-        ];
-
-        if ($useDirectCallback) {
-            $editorConfig['callbackUrl'] = $callbackUrl;
-        }
-
-        $config = [
-            'document' => [
-                'fileType' => $fileExt,
-                'key'      => $docKey,
-                'title'    => $acta->acta_number . '-draft.' . $fileExt,
-                'url'      => $fileUrl,
-                'permissions' => [
-                    'edit'         => true,
-                    'download'     => true,
-                    'print'        => true,
-                    'copy'         => true,
-                    'comment'      => true,
-                    'review'       => true,
-                    'fillForms'    => true,
-                    'modifyFilter' => true,
-                    'modifyContentControl' => true,
-                ],
-            ],
-            'documentType' => $documentType,
-            'editorConfig' => $editorConfig,
-        ];
-
-        $jwtSecret = (string) config('onlyoffice.jwt_secret', '');
-        $jwtHeader = (string) config('onlyoffice.jwt_header', 'Authorization');
-        $jwtPrefix = (string) config('onlyoffice.jwt_prefix', 'Bearer ');
-        $jwtToken = null;
-
-        if ($jwtSecret !== '') {
-            $jwtToken = $this->encodeOnlyOfficeJwt($config, $jwtSecret);
-        }
-
-        return view('documents.actas.excel-onlyoffice', compact(
-            'acta',
-            'documentServerUrl',
-            'config',
-            'jwtToken',
-            'jwtHeader',
-            'jwtPrefix',
-            'autoPreview',
-            'useDirectCallback'
-        ));
-    }
-
-    public function onlyOfficeFile(Request $request, Acta $acta)
-    {
-        if (!hash_equals($this->generateOoToken($acta->id), (string) $request->query('oo_token', ''))) {
-            abort(403, 'Token de acceso al archivo no válido.');
-        }
-
-        if (!$acta->xlsx_draft_path || !Storage::exists($acta->xlsx_draft_path)) {
-            abort(404, 'No existe borrador Excel para esta acta.');
-        }
-
-        $ext  = strtolower(pathinfo($acta->xlsx_draft_path, PATHINFO_EXTENSION) ?: 'xlsx');
-        $mime = $ext === 'docx'
-            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-        $path = Storage::disk(config('filesystems.default'))->path($acta->xlsx_draft_path);
-        return response()->file($path, [
-            'Content-Type'        => $mime,
-            'Content-Disposition' => 'inline; filename="' . basename($path) . '"',
-            'Cache-Control'       => 'no-cache, no-store, must-revalidate',
-            'Pragma'              => 'no-cache',
-            'Expires'             => '0',
-            'Access-Control-Allow-Origin' => '*',
-        ]);
-    }
-
-    public function onlyOfficeCallback(Request $request, Acta $acta)
-    {
-        // No bloquear por token para evitar falsos positivos entre hosts locales.
-        $providedToken = (string) $request->query('oo_token', '');
-        if ($providedToken !== '' && !hash_equals($this->generateOoToken($acta->id), $providedToken)) {
-            Log::warning('OnlyOffice callback: token no coincide', ['acta_id' => $acta->id]);
-        }
-
-        $payload = $request->all();
-        $status = (int) ($payload['status'] ?? 0);
-        $downloadUrl = $payload['url'] ?? null;
-
-        Log::info('OnlyOffice callback received', [
-            'acta_id' => $acta->id,
-            'status' => $status,
-            'has_url' => is_string($downloadUrl) && $downloadUrl !== '',
-        ]);
-
-        // Estados 2/6 = documento listo para guardar según callback de ONLYOFFICE.
-        if (in_array($status, [2, 6], true) && is_string($downloadUrl) && $downloadUrl !== '') {
-            try {
-                $response = Http::withHeaders($this->onlyOfficeRequestHeaders())
-                    ->timeout(120)
-                    ->get($downloadUrl);
-                if (!$response->successful()) {
-                    Log::warning('OnlyOffice callback download failed', [
-                        'acta_id' => $acta->id,
-                        'status' => $status,
-                        'http_status' => $response->status(),
-                    ]);
-                    return response()->json(['error' => 1], 500);
-                }
-
-                if (!$acta->xlsx_draft_path) {
-                    return response()->json(['error' => 1], 500);
-                }
-
-                Storage::put($acta->xlsx_draft_path, $response->body());
-
-                // Invalidar derivados para regenerar PDF desde la última edición.
-                $this->deleteStoredFilePaths([$acta->xlsx_final_path, $acta->pdf_path]);
-                $acta->update([
-                    'xlsx_final_path' => null,
-                    'pdf_path'        => null,
-                ]);
-            } catch (\Throwable $e) {
-                Log::error('OnlyOffice callback exception', [
-                    'acta_id' => $acta->id,
-                    'message' => $e->getMessage(),
-                ]);
-                return response()->json(['error' => 1], 500);
-            }
-        }
-
-        return response()->json(['error' => 0]);
-    }
-
-    /**
-     * Recibe la URL del archivo editado desde OnlyOffice (vía cliente JS),
-     * lo descarga desde el servidor OnlyOffice y lo guarda como borrador.
-     * Esto evita el problema de que OnlyOffice no puede alcanzar el callback en 127.0.0.1.
-     */
-    public function saveDraftFromUrl(Request $request, Acta $acta)
-    {
-        Log::info('saveDraftFromUrl called', ['acta_id' => $acta->id, 'request_data' => $request->all()]);
-
-        // Solo bloquear actas ANULADAS; las completadas pueden regenerar su Excel/PDF
-        if ($acta->status === Acta::STATUS_ANULADA) {
-            return response()->json(['success' => false, 'message' => 'No se puede editar un acta anulada.'], 422);
-        }
-
-        $request->validate(['file_url' => 'required|url|max:2048']);
-
-        $fileUrl = $request->input('file_url');
-        Log::info('saveDraftFromUrl: processing file_url', ['acta_id' => $acta->id, 'file_url' => $fileUrl]);
-
-        // Validar que la URL proviene del servidor OnlyOffice configurado
-        $allowedHost = (string) parse_url(rtrim((string) config('onlyoffice.document_server_url', ''), '/'), PHP_URL_HOST);
-        $requestedHost = (string) parse_url($fileUrl, PHP_URL_HOST);
-        Log::info('saveDraftFromUrl: host validation', ['acta_id' => $acta->id, 'allowed_host' => $allowedHost, 'requested_host' => $requestedHost]);
-        
-        if ($allowedHost !== '' && !$this->isTrustedOnlyOfficeHost($allowedHost, $requestedHost)) {
-            Log::warning('saveDraftFromUrl: host no autorizado', ['acta_id' => $acta->id, 'requested_host' => $requestedHost]);
-            return response()->json(['success' => false, 'message' => 'URL de archivo no autorizada.'], 403);
-        }
-
-        try {
-            $response = Http::withHeaders($this->onlyOfficeRequestHeaders())
-                ->timeout(120)
-                ->get($fileUrl);
-            
-            Log::info('saveDraftFromUrl: HTTP response received', [
-                'acta_id' => $acta->id,
-                'status' => $response->status(),
-                'content_length' => strlen($response->body()),
-                'content_type' => $response->header('Content-Type'),
-            ]);
-            
-            if (!$response->successful()) {
-                Log::error('saveDraftFromUrl: HTTP request failed', [
-                    'acta_id' => $acta->id,
-                    'status' => $response->status(),
-                    'body' => substr($response->body(), 0, 500),
-                ]);
-                return response()->json(['success' => false, 'message' => 'No se pudo descargar el archivo desde el editor.'], 502);
-            }
-
-            // Detectar extensión desde la URL o el Content-Type
-            $urlPath  = parse_url($fileUrl, PHP_URL_PATH) ?? '';
-            $ext      = strtolower(pathinfo($urlPath, PATHINFO_EXTENSION) ?: 'xlsx');
-            if (!in_array($ext, ['xlsx', 'docx', 'ods'], true)) {
-                $contentType = $response->header('Content-Type') ?? '';
-                $ext = str_contains($contentType, 'word') ? 'docx' : 'xlsx';
-            }
-
-            $filename = $acta->acta_number . '-draft.' . $ext;
-            $path     = 'actas/excel-drafts/' . $filename;
-
-            // DIAGNÓSTICO: Verificar el contenido antes de guardar
-            $content = $response->body();
-            $contentSize = strlen($content);
-            $firstBytes = bin2hex(substr($content, 0, 8));
-            $isZip = str_starts_with($firstBytes, '504b0304'); // Firma ZIP (XLSX es ZIP)
-            
-            Log::info('saveDraftFromUrl: content analysis', [
-                'acta_id' => $acta->id,
-                'content_size' => $contentSize,
-                'first_bytes_hex' => $firstBytes,
-                'is_zip_format' => $isZip,
-                'path' => $path,
-            ]);
-            
-            // Validación: el contenido debe ser ZIP válido (XLSX)
-            if ($contentSize < 100) {
-                Log::error('saveDraftFromUrl: content too small', [
-                    'acta_id' => $acta->id,
-                    'size' => $contentSize,
-                ]);
-                return response()->json(['success' => false, 'message' => 'El archivo descargado está vacío o corrupto.'], 500);
-            }
-            
-            if (!$isZip && $ext === 'xlsx') {
-                Log::warning('saveDraftFromUrl: content does not appear to be valid XLSX (ZIP)', [
-                    'acta_id' => $acta->id,
-                    'first_bytes' => $firstBytes,
-                ]);
-                // Intentar guardar de todos modos, pero loggear advertencia
-            }
-
-            $this->deleteStoredFilePaths([$acta->xlsx_final_path, $acta->pdf_path]);
-            
-            // Guardar el archivo
-            $saved = Storage::put($path, $content);
-            if (!$saved || !Storage::exists($path)) {
-                Log::error('saveDraftFromUrl: Storage put failed', [
-                    'acta_id' => $acta->id,
-                    'path' => $path,
-                ]);
-                return response()->json(['success' => false, 'message' => 'No se pudo guardar el archivo editado.'], 500);
-            }
-            
-            // DIAGNÓSTICO: Verificar que se guardó correctamente
-            $savedSize = Storage::size($path);
-            $savedContent = Storage::get($path);
-            $savedFirstBytes = bin2hex(substr($savedContent, 0, 8));
-            
-            Log::info('saveDraftFromUrl: file saved verification', [
-                'acta_id' => $acta->id,
-                'path' => $path,
-                'original_size' => $contentSize,
-                'saved_size' => $savedSize,
-                'sizes_match' => $contentSize === $savedSize,
-                'original_first_bytes' => $firstBytes,
-                'saved_first_bytes' => $savedFirstBytes,
-                'bytes_match' => $firstBytes === $savedFirstBytes,
-            ]);
-            
-            if ($savedSize !== $contentSize) {
-                Log::warning('saveDraftFromUrl: saved file size differs from downloaded content', [
-                    'acta_id' => $acta->id,
-                    'path' => $path,
-                    'original_size' => $contentSize,
-                    'saved_size' => $savedSize,
-                ]);
-            }
-            
-            if ($ext === 'xlsx' && !$isZip) {
-                Log::error('saveDraftFromUrl: downloaded content is not valid XLSX', [
-                    'acta_id' => $acta->id,
-                    'path' => $path,
-                    'first_bytes' => $firstBytes,
-                ]);
-                return response()->json(['success' => false, 'message' => 'El archivo editado no es un XLSX válido.'], 500);
-            }
-            
-            // Intentar cargar con SafeXlsxReader para validar
-            try {
-                $testPath = Storage::disk(config('filesystems.default'))->path($path);
-                $testSpreadsheet = SafeXlsxReader::load($testPath);
-                $sheetCount = $testSpreadsheet->getSheetCount();
-                Log::info('saveDraftFromUrl: PhpSpreadsheet validation passed', [
-                    'acta_id' => $acta->id,
-                    'path' => $path,
-                    'sheet_count' => $sheetCount,
-                ]);
-                unset($testSpreadsheet);
-            } catch (\Throwable $e) {
-                Log::error('saveDraftFromUrl: PhpSpreadsheet validation FAILED', [
-                    'acta_id' => $acta->id,
-                    'path' => $path,
-                    'error' => $e->getMessage(),
-                    'file' => $e->getFile(),
-                    'line' => $e->getLine(),
-                ]);
-                return response()->json(['success' => false, 'message' => 'El archivo editado no pasó la validación XLSX.'], 500);
-            }
-
-            $acta->update([
-                'xlsx_draft_path' => $path,
-                'xlsx_final_path' => null,
-                'pdf_path'        => null,
-            ]);
-
-            Log::info('saveDraftFromUrl: borrador guardado', ['acta_id' => $acta->id, 'path' => $path]);
-
-            return response()->json([
-                'success'  => true,
-                'message'  => 'Cambios guardados correctamente.',
-                'saved_at' => now()->format('H:i:s'),
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('saveDraftFromUrl exception', ['acta_id' => $acta->id, 'error' => $e->getMessage()]);
-            return response()->json(['success' => false, 'message' => 'Error interno al guardar el archivo.'], 500);
-        }
     }
 
     /**
@@ -985,7 +566,7 @@ class ActaController extends Controller
         }
 
         $request->validate([
-            'draft_file' => 'required|file|mimes:xlsx,docx,ods|max:20480',
+            'draft_file' => ['required', 'file', 'mimes:xlsx,docx,ods', 'max:20480', new SafeOfficeFile()],
         ]);
 
         $file     = $request->file('draft_file');
@@ -1016,7 +597,7 @@ class ActaController extends Controller
         }
 
         $request->validate([
-            'excel_final' => 'required|file|mimes:xlsx|max:10240',
+            'excel_final' => ['required', 'file', 'mimes:xlsx', 'max:10240', new SafeOfficeFile()],
         ]);
 
         $this->deleteStoredFilePaths([$acta->xlsx_final_path, $acta->pdf_path]);
@@ -1046,43 +627,6 @@ class ActaController extends Controller
         );
     }
 
-    public function updateWebFields(Request $request, Acta $acta)
-    {
-        if (in_array($acta->status, [Acta::STATUS_COMPLETADA, Acta::STATUS_ANULADA], true)) {
-            return back()->with('error', 'No se pueden editar campos en una acta completada o anulada.');
-        }
-
-        $template = $acta->activeExcelTemplate();
-        if (!$template) {
-            return back()->with('error', 'No existe una plantilla activa para editar esta acta desde la web.');
-        }
-
-        $template->load('fields');
-
-        $allowedKeys = $template->fields
-            ->where('is_iterable', false)
-            ->reject(fn($f) => $this->isSignaturePlaceholder((string) $f->field_key))
-            ->pluck('field_key')
-            ->all();
-
-        $data = $request->input('fields', []);
-
-        foreach ($allowedKeys as $key) {
-            ActaFieldValue::updateOrCreate(
-                ['acta_id' => $acta->id, 'field_key' => $key],
-                [
-                    'value'      => $data[$key] ?? null,
-                    'updated_by' => auth()->id(),
-                ]
-            );
-        }
-
-        $this->resetGeneratedDocuments($acta);
-
-        // Al guardar campos web, regeneramos de inmediato el Excel borrador
-        // para que el usuario pueda continuar directo con PDF final.
-        return $this->generateExcelDraft($request, $acta);
-    }
 
     private function fillXlsxByLabelHeuristics($sheet, array $allValues, $assets): void
     {
@@ -1202,7 +746,7 @@ class ActaController extends Controller
 
     private function writeValueToRightEmptyCell($sheet, int $row, int $labelCol, string $value, int $maxColIndex): void
     {
-        // Método legacy - ahora delega al nuevo que preserva formato
+        // MÃ©todo legacy - ahora delega al nuevo que preserva formato
         $this->writeValueToRightEmptyCellPreservingFormat($sheet, $row, $labelCol, $value, $maxColIndex);
     }
 
@@ -1210,7 +754,7 @@ class ActaController extends Controller
     {
         $normalized = strtolower(trim($text));
         $normalized = str_replace(
-            ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'Á', 'É', 'Í', 'Ó', 'Ú', 'Ñ'],
+            ['Ã¡', 'Ã©', 'Ã­', 'Ã³', 'Ãº', 'Ã±', 'Ã', 'Ã‰', 'Ã', 'Ã“', 'Ãš', 'Ã‘'],
             ['a', 'e', 'i', 'o', 'u', 'n', 'a', 'e', 'i', 'o', 'u', 'n'],
             $normalized
         );
@@ -1220,49 +764,32 @@ class ActaController extends Controller
 
     /**
      * Token HMAC estable para autenticar peticiones de OnlyOffice al servidor.
-     * No expira — es determinista por acta. Funciona con cualquier dominio/host.
+     * No expira â€” es determinista por acta. Funciona con cualquier dominio/host.
      */
+    private function actaService(): ActaService
+    {
+        return app(ActaService::class);
+    }
+
     private function generateOoToken(int $actaId): string
     {
-        return hash_hmac('sha256', 'oo:acta:' . $actaId, config('app.key'));
+        return $this->actaService()->generateOoToken($actaId);
+    }
+
+    /**
+     * Sprint 1: verifica un JWT HS256 emitido por ONLYOFFICE.
+     * Devuelve true si la firma es vÃ¡lida y el exp (si existe) no expirÃ³.
+     *
+     * Delegado a ActaService â€” comportamiento idÃ©ntico.
+     */
+    private function verifyOnlyOfficeJwt(string $jwt, string $secret): bool
+    {
+        return $this->actaService()->verifyOnlyOfficeJwt($jwt, $secret);
     }
 
     private function encodeOnlyOfficeJwt(array $payload, string $secret): string
     {
-        $header = ['alg' => 'HS256', 'typ' => 'JWT'];
-
-        $base64Url = function (string $data): string {
-            return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
-        };
-
-        $headerPart = $base64Url(json_encode($header, JSON_UNESCAPED_SLASHES));
-        $payloadPart = $base64Url(json_encode($payload, JSON_UNESCAPED_SLASHES));
-        $signature = hash_hmac('sha256', "{$headerPart}.{$payloadPart}", $secret, true);
-        $signaturePart = $base64Url($signature);
-
-        return "{$headerPart}.{$payloadPart}.{$signaturePart}";
-    }
-
-    private function adaptOnlyOfficeAppUrl(string $signedUrl): string
-    {
-        $publicBase = rtrim((string) config('onlyoffice.app_public_url', ''), '/');
-        if ($publicBase === '') {
-            return $signedUrl;
-        }
-
-        $signed = parse_url($signedUrl);
-        $base = parse_url($publicBase);
-        if (!$signed || !$base || !isset($base['scheme'], $base['host'])) {
-            return $signedUrl;
-        }
-
-        $scheme = $base['scheme'];
-        $host = $base['host'];
-        $port = isset($base['port']) ? ':' . $base['port'] : '';
-        $path = $signed['path'] ?? '';
-        $query = isset($signed['query']) ? '?' . $signed['query'] : '';
-
-        return "{$scheme}://{$host}{$port}{$path}{$query}";
+        return $this->actaService()->encodeOnlyOfficeJwt($payload, $secret);
     }
 
     private function deriveUserDomain(?string $email): string
@@ -1324,10 +851,10 @@ class ActaController extends Controller
             'generatedBy',
         ]);
 
-        // Actas de préstamo no tienen assignment — resolver desde loan
+        // Actas de prÃ©stamo no tienen assignment â€” resolver desde loan
         $collaborator  = $acta->assignment?->collaborator ?? $acta->loan?->collaborator;
         $recipientName = $collaborator?->full_name
-            ?? ($acta->assignment?->area ? ('Área: ' . $acta->assignment->area->name) : '—');
+            ?? ($acta->assignment?->area ? ('Ãrea: ' . $acta->assignment->area->name) : 'â€”');
         $baseDate = $acta->assignment?->assignment_date ?? $acta->loan?->start_date;
 
         $branchName = $collaborator?->branch?->name
@@ -1404,54 +931,6 @@ class ActaController extends Controller
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | GENERAR ACTA
-    |--------------------------------------------------------------------------
-    */
-
-    /**
-     * Genera un acta de entrega para una asignación dada
-     */
-    public function generate(Request $request, Assignment $assignment)
-    {
-        // Categoría: TI, OTRO o ALL/MIXTA
-        $category = strtoupper($request->input('category', 'TI'));
-        if (!in_array($category, ['TI', 'OTRO', 'ALL'])) $category = 'TI';
-
-        $acta = Acta::generateDeliveryForAssignment($assignment, $category, auth()->user());
-
-        if (!$acta) {
-            return back()->with('error', "Esta asignación no tiene activos compatibles para el tipo de acta {$category}.");
-        }
-
-        if (!$acta->wasRecentlyCreated) {
-            return redirect()
-                ->route('actas.show', $acta)
-                ->with('info', 'Ya existe un acta activa para esta asignación.');
-        }
-
-        return redirect()
-            ->route('actas.show', $acta)
-            ->with('success', 'Acta generada correctamente. Puede enviarla para firma.');
-    }
-
-    /**
-     * Genera (o reutiliza) un Acta de Préstamo para un Loan dado.
-     * Accesible desde la vista show del préstamo TI o Otros Activos.
-     */
-    public function generateFromLoan(Loan $loan)
-    {
-        $loan->load(['asset.type', 'collaborator', 'destinationBranch']);
-
-        $acta = Acta::generateForLoan($loan, auth()->user());
-
-        $message = $acta->wasRecentlyCreated
-            ? 'Carta de préstamo generada correctamente.'
-            : 'Ya existe una carta de préstamo activa para este préstamo.';
-
-        return redirect()->route('actas.show', $acta)->with('success', $message);
-    }
 
     /*
     |--------------------------------------------------------------------------
@@ -1460,7 +939,7 @@ class ActaController extends Controller
     */
 
     /**
-     * Envía el email de firma al colaborador (y opcionalmente al responsable)
+     * EnvÃ­a el email de firma al colaborador (y opcionalmente al responsable)
      */
     public function send(Request $request, Acta $acta)
     {
@@ -1480,7 +959,7 @@ class ActaController extends Controller
             'third_email' => ['nullable', 'email'],
         ], [
             'emails.*.required' => 'Todos los correos son obligatorios.',
-            'emails.*.email'    => 'Ingresa un correo válido.',
+            'emails.*.email'    => 'Ingresa un correo vÃ¡lido.',
         ]);
 
         $customEmails = $request->input('emails', []);
@@ -1528,129 +1007,12 @@ class ActaController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | FIRMA PÚBLICA (sin login)
+    | FIRMA â€” extraÃ­da a App\Http\Controllers\Acta\ActaSignController
     |--------------------------------------------------------------------------
+    | Los mÃ©todos signPage, submitSign y signInternal viven ahora en
+    | ActaSignController. Las rutas en routes/web.php apuntan directamente a
+    | dicho controlador.
     */
-
-    /**
-     * Muestra la página pública de firma con el token
-     */
-    public function signPage(string $token)
-    {
-        $signature = ActaSignature::where('token', $token)->firstOrFail();
-
-        if ($signature->isSigned()) {
-            return view('sign.acta_already_signed', compact('signature'));
-        }
-
-        if (!$signature->isTokenValid()) {
-            return view('sign.acta_expired', compact('signature'));
-        }
-
-        $signature->load([
-            'acta.assignment.collaborator',
-            'acta.assignment.area',
-            'acta.assignment.assignmentAssets.asset.type',
-            'acta.generatedBy',
-            'acta.signatures',
-        ]);
-
-        return view('sign.acta', compact('signature'));
-    }
-
-    /**
-     * Guarda la firma enviada desde la página pública
-     */
-    public function submitSign(Request $request, string $token)
-    {
-        $signature = ActaSignature::where('token', $token)->firstOrFail();
-
-        if ($signature->isSigned()) {
-            return response()->json(['error' => 'Este enlace ya fue utilizado.'], 422);
-        }
-
-        if (!$signature->isTokenValid()) {
-            return response()->json(['error' => 'El enlace ha expirado.'], 422);
-        }
-
-        $request->validate([
-            'signature_type' => 'required|in:drawn,image',
-            'signature_data' => 'required|string',
-        ]);
-
-        $signature->update([
-            'signed_at'      => now(),
-            'signature_type' => $request->signature_type,
-            'signature_data' => $request->signature_data,
-            'signed_ip'      => $request->ip(),
-        ]);
-
-        // Actualizar el estado del acta
-        $signature->acta->load('signatures');
-        $signature->acta->refreshStatus();
-
-        return response()->json(['success' => true]);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | FIRMA INTERNA (usuario autenticado)
-    |--------------------------------------------------------------------------
-    */
-
-    /**
-     * El gestor/responsable firma directamente desde el sistema
-     */
-    public function signInternal(Request $request, Acta $acta)
-    {
-        $request->validate([
-            'signature_type' => 'required|in:drawn,image',
-            'signature_data' => 'required|string',
-        ]);
-
-        // Buscar firma del responsable para este usuario
-        $signature = $acta->signatures()
-            ->where('signer_user_id', auth()->id())
-            ->first();
-
-        if (!$signature) {
-            // También permitir si es el responsible sin user_id asignado
-            $signature = $acta->signatures()
-                ->where('signer_role', 'responsible')
-                ->whereNull('signed_at')
-                ->first();
-        }
-
-        if (!$signature) {
-            return back()->with('error', 'No se encontró una firma pendiente para su usuario.');
-        }
-
-        if ($signature->isSigned()) {
-            return back()->with('error', 'Usted ya firmó este acta.');
-        }
-
-        $signature->update([
-            'signed_at'      => now(),
-            'signature_type' => $request->signature_type,
-            'signature_data' => $request->signature_data,
-            'signed_ip'      => $request->ip(),
-        ]);
-
-        $acta->load('signatures');
-        $acta->refreshStatus();
-        $acta->refresh();
-
-        // Despachar evento de firma si el estado cambió a un estado relevante
-        if (in_array($acta->status, [
-            Acta::STATUS_FIRMADA_COLABORADOR,
-            Acta::STATUS_FIRMADA_RESPONSABLE,
-            Acta::STATUS_COMPLETADA,
-        ], true)) {
-            event(new ActaStatusChanged($acta, $acta->status, auth()->id()));
-        }
-
-        return back()->with('success', 'Firma guardada correctamente.');
-    }
 
     /*
     |--------------------------------------------------------------------------
@@ -1659,8 +1021,8 @@ class ActaController extends Controller
     */
 
     /**
-     * Descarga el PDF en formato AXVOS (estándar del sistema)
-     * Este método SIEMPRE usa el formato AXVOS, independientemente de plantillas
+     * Descarga el PDF en formato AXVOS (estÃ¡ndar del sistema)
+     * Este mÃ©todo SIEMPRE usa el formato AXVOS, independientemente de plantillas
      */
     public function downloadPdf(Acta $acta)
     {
@@ -1674,7 +1036,7 @@ class ActaController extends Controller
     public function downloadTemplatePdf(Acta $acta)
     {
         if (!$acta->pdf_path || !Storage::exists($acta->pdf_path)) {
-            return back()->with('error', 'Todavía no se ha generado el PDF con plantilla.');
+            return back()->with('error', 'TodavÃ­a no se ha generado el PDF con plantilla.');
         }
 
         return response()->download(
@@ -1684,8 +1046,8 @@ class ActaController extends Controller
     }
 
     /**
-     * Vista previa del PDF en formato AXVOS (estándar del sistema)
-     * Este método SIEMPRE usa el formato AXVOS, independientemente de plantillas
+     * Vista previa del PDF en formato AXVOS (estÃ¡ndar del sistema)
+     * Este mÃ©todo SIEMPRE usa el formato AXVOS, independientemente de plantillas
      */
     public function previewPdf(Acta $acta)
     {
@@ -1699,7 +1061,7 @@ class ActaController extends Controller
     public function previewTemplatePdf(Acta $acta)
     {
         if (!$acta->pdf_path || !Storage::exists($acta->pdf_path)) {
-            return back()->with('error', 'Todavía no se ha generado el PDF con plantilla.');
+            return back()->with('error', 'TodavÃ­a no se ha generado el PDF con plantilla.');
         }
 
         return response()->file(
@@ -1708,7 +1070,7 @@ class ActaController extends Controller
     }
 
     /**
-     * Alias legacy (ruta pdf.final.generate) — delega en generatePdfFromTemplate.
+     * Alias legacy (ruta pdf.final.generate) â€” delega en generatePdfFromTemplate.
      */
     public function generatePdfFinal(Request $request, Acta $acta)
     {
@@ -1717,9 +1079,9 @@ class ActaController extends Controller
 
     /**
      * Genera el PDF desde la plantilla xlsx de la empresa.
-     * Estrategia 1 (preferida): LibreOffice headless — fidelidad máxima.
-     * Estrategia 2 (fallback):  HTML → Laravel DomPDF — sin dependencias externas,
-     *                           escala el ancho proporcionalmente para que quepa en 1 página.
+     * Estrategia 1 (preferida): LibreOffice headless â€” fidelidad mÃ¡xima.
+     * Estrategia 2 (fallback):  HTML â†’ Laravel DomPDF â€” sin dependencias externas,
+     *                           escala el ancho proporcionalmente para que quepa en 1 pÃ¡gina.
      */
     public function generatePdfFromTemplate(Request $request, Acta $acta)
     {
@@ -1741,16 +1103,16 @@ class ActaController extends Controller
     */
 
     /**
-     * Ubica las imágenes de firma en las celdas "Firma:" de la plantilla.
+     * Ubica las imÃ¡genes de firma en las celdas "Firma:" de la plantilla.
      *
      * Reglas de matching:
      *  - Busca todas las celdas cuyo texto contenga la palabra "firma" (sin importar
-     *    mayúsculas ni contenido adicional como "Firma:", "Firma del colaborador", etc.).
+     *    mayÃºsculas ni contenido adicional como "Firma:", "Firma del colaborador", etc.).
      *  - Ordena las celdas encontradas de izquierda a derecha, de arriba a abajo.
-     *  - Asocia firma[0] → celda[0], firma[1] → celda[1], etc. (orden de aparición).
-     *  - Coloca la imagen en la MISMA celda donde está el texto "Firma:" (sobreescribiendo
+     *  - Asocia firma[0] â†’ celda[0], firma[1] â†’ celda[1], etc. (orden de apariciÃ³n).
+     *  - Coloca la imagen en la MISMA celda donde estÃ¡ el texto "Firma:" (sobreescribiendo
      *    el label con la imagen), o en la celda de la fila siguiente si la celda siguiente
-     *    está vacía (comportamiento natural de las plantillas de RRHH/TI).
+     *    estÃ¡ vacÃ­a (comportamiento natural de las plantillas de RRHH/TI).
      *  - Si la plantilla no tiene ninguna celda "Firma", agrega las firmas al final.
      *
      * @param  \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet
@@ -1778,9 +1140,9 @@ class ActaController extends Controller
         ];
         $usedSignatureIds = [];
 
-        // ── Encontrar todas las celdas "Firma" ──────────────────────────
+        // â”€â”€ Encontrar todas las celdas "Firma" â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $firmaCells = [];
-        Log::info('placeSignaturesInFirmaCells: INICIO BÚSQUEDA DE CELDAS FIRMA', ['acta_id' => $acta->id]);
+        Log::info('placeSignaturesInFirmaCells: INICIO BÃšSQUEDA DE CELDAS FIRMA', ['acta_id' => $acta->id]);
         foreach ($sheet->getRowIterator() as $row) {
             $iter = $row->getCellIterator();
             $iter->setIterateOnlyExistingCells(true);
@@ -1799,7 +1161,7 @@ class ActaController extends Controller
                     ]);
                 }
                 if ($val !== '' && preg_match('/firma/i', $val)) {
-                    // Guardar índice numérico de columna para ordenar correctamente
+                    // Guardar Ã­ndice numÃ©rico de columna para ordenar correctamente
                     $firmaCells[] = [
                         'colIdx' => Coordinate::columnIndexFromString($cell->getColumn()),
                         'col'    => $cell->getColumn(),
@@ -1819,16 +1181,16 @@ class ActaController extends Controller
             'cells' => $firmaCells,
         ]);
 
-        // Ordenar: primero por fila, luego por columna (izq→der, arriba→abajo)
+        // Ordenar: primero por fila, luego por columna (izqâ†’der, arribaâ†’abajo)
         usort($firmaCells, fn($a, $b) => $a['row'] <=> $b['row'] ?: $a['colIdx'] <=> $b['colIdx']);
 
         if (empty($firmaCells)) {
-            // Plantilla sin celdas "Firma" → agregar sección al final
+            // Plantilla sin celdas "Firma" â†’ agregar secciÃ³n al final
             $this->appendSignaturesAtBottom($sheet, $acta, $tmpFiles);
             return;
         }
 
-        // ── Colocar cada firma en su celda ──────────────────────────────
+        // â”€â”€ Colocar cada firma en su celda â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         Log::info('placeSignaturesInFirmaCells: PROCESANDO CELDAS', ['acta_id' => $acta->id, 'total' => count($firmaCells)]);
         foreach ($firmaCells as $index => $coord) {
             $cellCoordinate = $coord['col'] . $coord['row'];
@@ -1884,7 +1246,7 @@ class ActaController extends Controller
 
             $data = (string) $sig->signature_data;
             if (!preg_match('/^data:image\/(png|jpeg|jpg);base64,/i', $data, $fm)) {
-                // Reemplazar solo el marcador si la firma no es válida
+                // Reemplazar solo el marcador si la firma no es vÃ¡lida
                 $originalVal = $sheet->getCell($coord['col'] . $coord['row'])->getValue() ?? '';
                 $cleanedVal = preg_replace('/\{+\s*(recipient_firma|responsible_firma)\s*\}+/i', '', (string) $originalVal);
                 $sheet->setCellValue($coord['col'] . $coord['row'], $cleanedVal);
@@ -1898,7 +1260,7 @@ class ActaController extends Controller
             $tmpFiles[] = $file;
 
             // Determinar fila destino:
-            // Si la celda inmediatamente debajo está vacía, colocar ahí la imagen.
+            // Si la celda inmediatamente debajo estÃ¡ vacÃ­a, colocar ahÃ­ la imagen.
             // Si no, colocarla en la misma celda del label (con offset).
             $targetRow = $coord['row'];
             $belowVal  = trim((string) ($sheet->getCell($coord['col'] . ($coord['row'] + 1))->getValue() ?? ''));
@@ -1906,9 +1268,9 @@ class ActaController extends Controller
                 $targetRow = $coord['row'] + 1;
             }
 
-            // Calcular altura de la imagen según la altura de la fila destino
+            // Calcular altura de la imagen segÃºn la altura de la fila destino
             $rowH = $sheet->getRowDimension($targetRow)->getRowHeight();
-            // getRowHeight() devuelve -1 si usa la altura por defecto (~15 pt ≈ 20 px)
+            // getRowHeight() devuelve -1 si usa la altura por defecto (~15 pt â‰ˆ 20 px)
             $imgH = $rowH > 5 ? (int) min(60, $rowH * 1.2) : 45;
 
             // Obtener dimensiones de la imagen
@@ -1932,7 +1294,7 @@ class ActaController extends Controller
             $drawing->setOffsetX(4);
             $drawing->setOffsetY(2);
             
-            // Ajustar tamaño si es muy grande
+            // Ajustar tamaÃ±o si es muy grande
             $maxW = 120;
             $maxH = 60;
             if ($imgW > $maxW || $imgH > $maxH) {
@@ -1961,13 +1323,13 @@ class ActaController extends Controller
             $originalVal = $sheet->getCell($coord['col'] . $coord['row'])->getValue() ?? '';
             $cleanedVal = preg_replace('/\{+\s*(recipient_firma|responsible_firma)\s*\}+/i', '', (string) $originalVal);
             
-            // TEMPORAL: Usar carácter visual en lugar de imagen para probar
-            $signatureChar = $sig->signer_role === 'collaborator' ? '☑️' : '✅';
+            // TEMPORAL: Usar carÃ¡cter visual en lugar de imagen para probar
+            $signatureChar = $sig->signer_role === 'collaborator' ? 'â˜‘ï¸' : 'âœ…';
             $finalVal = trim($cleanedVal) . ' ' . $signatureChar;
             
             $sheet->setCellValue($coord['col'] . $coord['row'], $finalVal);
             
-            Log::info('placeSignaturesInFirmaCells: MARCADOR REEMPLAZADO (con carácter visual)', [
+            Log::info('placeSignaturesInFirmaCells: MARCADOR REEMPLAZADO (con carÃ¡cter visual)', [
                 'acta_id' => $acta->id,
                 'coordinate' => $coord['col'] . $coord['row'],
                 'original' => $originalVal,
@@ -1980,7 +1342,7 @@ class ActaController extends Controller
 
     /**
      * Limpia cualquier marcador de firma restante en el Excel borrador.
-     * Este método se ejecuta DESPUÉS de placeSignaturesInFirmaCells como paso de seguridad.
+     * Este mÃ©todo se ejecuta DESPUÃ‰S de placeSignaturesInFirmaCells como paso de seguridad.
      */
     private function cleanRemainingSignatureMarkers(
         \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet,
@@ -1999,7 +1361,7 @@ class ActaController extends Controller
                 $cellsChecked++;
                 $val = (string) ($cell->getValue() ?? '');
                 
-                // Detectar cualquier variación de marcadores de firma
+                // Detectar cualquier variaciÃ³n de marcadores de firma
                 // Incluyendo caso donde no hay espacios: {{recipient_firma}}
                 $hasMarker = preg_match('/\{+\s*(recipient_firma|responsible_firma)\s*\}+/i', $val);
                 
@@ -2031,7 +1393,7 @@ class ActaController extends Controller
     }
 
     /**
-     * Agrega una sección FIRMAS al final de la hoja cuando la plantilla
+     * Agrega una secciÃ³n FIRMAS al final de la hoja cuando la plantilla
      * no tiene celdas con el label "Firma:".
      */
     private function isSignaturePlaceholder(string $key): bool
@@ -2142,12 +1504,12 @@ class ActaController extends Controller
     }
 
     /**
-     * Convierte un xlsx a PDF usando HTML → DomPDF (fallback cuando LibreOffice no está disponible).
+     * Convierte un xlsx a PDF usando HTML â†’ DomPDF (fallback cuando LibreOffice no estÃ¡ disponible).
      *
      * Estrategia de firmas: El escritor Html de PhpSpreadsheet NO renderiza objetos Drawing.
      * Por eso inyectamos las firmas directamente en el HTML como etiquetas <img src="data:...">
      * reemplazando los marcadores {{recipient_firma}} / {{responsible_firma}} que se preservaron
-     * en el xlsx_draft para este propósito.
+     * en el xlsx_draft para este propÃ³sito.
      *
      * Escalado: Se detecta el ancho total de las columnas desde el CSS generado y se calcula
      * un factor de zoom que garantiza que todo el contenido quepa en la hoja Letter.
@@ -2203,13 +1565,13 @@ class ActaController extends Controller
             $imgTag      = '<img src="' . $sig->signature_data . '" '
                          . 'style="max-height:48px;max-width:140px;display:block;vertical-align:middle;">';
             $placeholder = '{{' . $key . '}}';
-            // Reemplazar tanto la versión literal como posibles versiones HTML-encoded
+            // Reemplazar tanto la versiÃ³n literal como posibles versiones HTML-encoded
             $html = str_replace(htmlspecialchars($placeholder, ENT_QUOTES), $imgTag, $html);
             $html = str_replace($placeholder, $imgTag, $html);
         }
 
         // 4. Escalar columnas para que quepan en hoja Letter (ajuste proporcional)
-        //    Letter sin márgenes de 0.8cm ≈ 735 px portrait, 980 px landscape
+        //    Letter sin mÃ¡rgenes de 0.8cm â‰ˆ 735 px portrait, 980 px landscape
         $availPx = $isLandscape ? 980 : 735;
         $totalPx = 0;
         if (preg_match_all('/\.column\w+\s*\{[^}]*?width\s*:\s*([\d.]+)\s*px/i', $html, $wm)) {
@@ -2231,13 +1593,13 @@ class ActaController extends Controller
             $html = preg_replace_callback('/\b(width|height)="(\d+)"/', function ($m) use ($zoom) {
                 return $m[1] . '="' . max(1, (int) round((float) $m[2] * $zoom)) . '"';
             }, $html);
-            // Escalar tamaños de fuente
+            // Escalar tamaÃ±os de fuente
             $html = preg_replace_callback('/\bfont-size\s*:\s*([\d.]+)\s*(pt|px)/i', function ($m) use ($zoom) {
                 return 'font-size:' . round((float) $m[1] * $zoom, 1) . $m[2];
             }, $html);
         }
 
-        // 5. Inyectar CSS de página
+        // 5. Inyectar CSS de pÃ¡gina
         $pageCss = "@page { size: letter {$orientation}; margin: 0.8cm; }\n"
                  . "body  { margin: 0; padding: 0; }\n"
                  . "table { border-collapse: collapse !important; }\n"
@@ -2249,7 +1611,7 @@ class ActaController extends Controller
             $html = preg_replace('/<head>/i', "<head>\n<style>\n{$pageCss}</style>\n", $html, 1);
         }
 
-        // 6. Renderizar con DomPDF — aumentar límites para plantillas complejas
+        // 6. Renderizar con DomPDF â€” aumentar lÃ­mites para plantillas complejas
         $prevMemory    = ini_get('memory_limit');
         $prevTimeLimit = (int) ini_get('max_execution_time');
         ini_set('memory_limit', '512M');
@@ -2296,7 +1658,7 @@ class ActaController extends Controller
                 'acta_id' => $acta->id,
                 'error' => $e->getMessage(),
             ]);
-            throw new \Exception('No se pudo generar el PDF. El archivo Excel está corrupto y el fallback también falló.');
+            throw new \Exception('No se pudo generar el PDF. El archivo Excel estÃ¡ corrupto y el fallback tambiÃ©n fallÃ³.');
         }
     }
 
@@ -2306,7 +1668,7 @@ class ActaController extends Controller
      */
     private function cleanHtmlForDomPdf(string $html): string
     {
-        // 1. Eliminar atributos style problemáticos de las tablas/celdas
+        // 1. Eliminar atributos style problemÃ¡ticos de las tablas/celdas
         // DomPDF tiene problemas con ciertos estilos inline complejos
         $html = preg_replace_callback('/<td([^>]*)style="([^"]*)"([^>]*)>/i', function($matches) {
             $attrs = $matches[1] . $matches[3];
@@ -2346,7 +1708,7 @@ class ActaController extends Controller
     {
         $xlsxPath = $acta->xlsx_draft_path ?: $acta->xlsx_final_path;
         
-        Log::info('ensureTemplatePdfGenerated: === INICIO CONVERSIÓN PDF ===', [
+        Log::info('ensureTemplatePdfGenerated: === INICIO CONVERSIÃ“N PDF ===', [
             'acta_id' => $acta->id,
             'acta_number' => $acta->acta_number,
             'xlsx_path' => $xlsxPath,
@@ -2414,14 +1776,14 @@ class ActaController extends Controller
             'safe_input_file' => $safeInputFile,
         ]);
         
-        // Copiar archivo a ubicación segura
+        // Copiar archivo a ubicaciÃ³n segura
         if (!copy($inputFileOriginal, $safeInputFile)) {
             Log::error('ensureTemplatePdfGenerated: Error copiando a temporal seguro', [
                 'acta_id' => $acta->id,
                 'from' => $inputFileOriginal,
                 'to' => $safeInputFile,
             ]);
-            return ['ok' => false, 'message' => 'Error preparando archivo para conversión.'];
+            return ['ok' => false, 'message' => 'Error preparando archivo para conversiÃ³n.'];
         }
         
         Log::info('ensureTemplatePdfGenerated: Archivo copiado a temporal seguro', [
@@ -2432,7 +1794,7 @@ class ActaController extends Controller
             'sizes_match' => filesize($inputFileOriginal) === filesize($safeInputFile),
         ]);
         
-        // 6a. PRE-PROCESAR checkboxes: inyectar Unicode ☑/☐ en las celdas de controles de formulario
+        // 6a. PRE-PROCESAR checkboxes: inyectar Unicode â˜‘/â˜ en las celdas de controles de formulario
         // Solo modifica la copia temporal (safeInputFile), nunca el draft original.
         $this->preprocessXlsxFormControls($safeInputFile);
 
@@ -2446,7 +1808,7 @@ class ActaController extends Controller
         }
 
         // 7. INSERTAR FIRMAS EN PDF USANDO FPDI con coordenadas calculadas desde el Excel
-        Log::info('ensureTemplatePdfGenerated: INICIANDO INSERCIÓN DE FIRMAS EN PDF', ['acta_id' => $acta->id]);
+        Log::info('ensureTemplatePdfGenerated: INICIANDO INSERCIÃ“N DE FIRMAS EN PDF', ['acta_id' => $acta->id]);
         $signatureResult = $this->addSignaturesToPdf($acta, $finalPathAbsolute, $signaturePositions);
 
         if (!$signatureResult['ok']) {
@@ -2454,7 +1816,7 @@ class ActaController extends Controller
                 'acta_id' => $acta->id,
                 'error' => $signatureResult['message'] ?? 'Unknown error',
             ]);
-            // Continuar sin firmas - el PDF ya es válido
+            // Continuar sin firmas - el PDF ya es vÃ¡lido
         }
 
         return $libreOfficeResult;
@@ -2482,7 +1844,7 @@ class ActaController extends Controller
                 'expected_path' => $sofficePath,
             ]);
             @unlink($safeInputFile);
-            return ['ok' => false, 'message' => 'LibreOffice no está instalado en el sistema.'];
+            return ['ok' => false, 'message' => 'LibreOffice no estÃ¡ instalado en el sistema.'];
         }
         
         Log::info('LibreOffice executable found', [
@@ -2537,7 +1899,7 @@ exit /b %ERRORLEVEL%
         $stdout = file_exists($outputLog) ? file_get_contents($outputLog) : '';
         $stderr = file_exists($errorLog) ? file_get_contents($errorLog) : '';
         
-        // LOG: Resultado de la ejecución
+        // LOG: Resultado de la ejecuciÃ³n
         Log::info('LIBREOFFICE EXECUTION RESULT', [
             'acta_id' => $acta->id,
             'exit_code' => $exitCode,
@@ -2561,7 +1923,7 @@ exit /b %ERRORLEVEL%
                 'exit_code' => $exitCode,
                 'stderr' => $stderr,
             ]);
-            return ['ok' => false, 'message' => 'LibreOffice no ejecutó correctamente la conversión. Error: ' . $stderr];
+            return ['ok' => false, 'message' => 'LibreOffice no ejecutÃ³ correctamente la conversiÃ³n. Error: ' . $stderr];
         }
         
         if (!file_exists($expectedPdfPath)) {
@@ -2570,7 +1932,7 @@ exit /b %ERRORLEVEL%
                 'acta_id' => $acta->id,
                 'expected_path' => $expectedPdfPath,
             ]);
-            return ['ok' => false, 'message' => 'LibreOffice no generó el archivo PDF.'];
+            return ['ok' => false, 'message' => 'LibreOffice no generÃ³ el archivo PDF.'];
         }
         
         $pdfSize = filesize($expectedPdfPath);
@@ -2659,28 +2021,6 @@ exit /b %ERRORLEVEL%
         return [$header => $prefix . $token];
     }
 
-    private function isTrustedOnlyOfficeHost(string $allowedHost, string $requestedHost): bool
-    {
-        if ($allowedHost === '' || $requestedHost === '') {
-            return false;
-        }
-
-        $normalize = static fn(string $h): string => strtolower(trim($h));
-        $a = $normalize($allowedHost);
-        $r = $normalize($requestedHost);
-
-        if ($a === $r) {
-            return true;
-        }
-
-        $localhostAliases = ['127.0.0.1', 'localhost', 'host.docker.internal'];
-        if (in_array($a, $localhostAliases, true) && in_array($r, $localhostAliases, true)) {
-            return true;
-        }
-
-        return false;
-    }
-
     private function downloadInternalPdf(Acta $acta)
     {
         try {
@@ -2731,22 +2071,6 @@ exit /b %ERRORLEVEL%
         return $pdf->stream($acta->acta_number . '.pdf');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | ANULAR
-    |--------------------------------------------------------------------------
-    */
-
-    public function void(Acta $acta)
-    {
-        if ($acta->status === Acta::STATUS_COMPLETADA) {
-            return back()->with('error', 'No se puede anular un acta completada.');
-        }
-
-        $acta->update(['status' => Acta::STATUS_ANULADA]);
-
-        return back()->with('success', 'Acta anulada correctamente.');
-    }
 
     /**
      * Inserta firmas en el PDF generado por LibreOffice usando FPDI
@@ -2767,37 +2091,37 @@ exit /b %ERRORLEVEL%
                 return ['ok' => true, 'message' => 'No hay firmas para insertar'];
             }
 
-            // Usar posiciones pre-calculadas (desde el Excel) o fallback a configuración de plantilla
+            // Usar posiciones pre-calculadas (desde el Excel) o fallback a configuraciÃ³n de plantilla
             if (empty($signaturePositions)) {
                 $template = $acta->activeExcelTemplate();
                 $signaturePositions = $this->getSignaturePositions($template);
             }
             
-            Log::info('addSignaturesToPdf: Configuración de posiciones', [
+            Log::info('addSignaturesToPdf: ConfiguraciÃ³n de posiciones', [
                 'acta_id' => $acta->id,
                 'positions' => $signaturePositions,
                 'signatures_count' => $signedSignatures->count()
             ]);
             
-            // Verificar si FPDI y FPDF están disponibles
+            // Verificar si FPDI y FPDF estÃ¡n disponibles
             if (!class_exists('\setasign\Fpdi\Fpdi')) {
-                return ['ok' => false, 'message' => 'FPDI no está instalado. Ejecute: composer require setasign/fpdi'];
+                return ['ok' => false, 'message' => 'FPDI no estÃ¡ instalado. Ejecute: composer require setasign/fpdi'];
             }
             
             if (!class_exists('FPDF')) {
-                return ['ok' => false, 'message' => 'FPDF no está instalado. Ejecute: composer require setasign/fpdf'];
+                return ['ok' => false, 'message' => 'FPDF no estÃ¡ instalado. Ejecute: composer require setasign/fpdf'];
             }
             
             // Crear instancia de FPDI con FPDF
             $pdf = new \setasign\Fpdi\Fpdi();
             
-            // Importar la página del PDF existente
+            // Importar la pÃ¡gina del PDF existente
             $pageCount = $pdf->setSourceFile($pdfPath);
             if ($pageCount === 0) {
                 return ['ok' => false, 'message' => 'No se pudo leer el PDF generado por LibreOffice'];
             }
             
-            // Importar primera página (asumimos que las firmas están en la primera página)
+            // Importar primera pÃ¡gina (asumimos que las firmas estÃ¡n en la primera pÃ¡gina)
             $templateId = $pdf->importPage(1);
             $pdf->AddPage();
             $pdf->useTemplate($templateId);
@@ -2810,7 +2134,7 @@ exit /b %ERRORLEVEL%
                     : 'collaborator';
                 
                 if (!isset($signaturePositions[$role])) {
-                    Log::warning('addSignaturesToPdf: No hay configuración de posición para rol', [
+                    Log::warning('addSignaturesToPdf: No hay configuraciÃ³n de posiciÃ³n para rol', [
                         'acta_id' => $acta->id,
                         'role' => $role,
                         'signature_id' => $signature->id
@@ -2822,7 +2146,7 @@ exit /b %ERRORLEVEL%
                 
                 // Validar datos de firma
                 if (!$signature->signature_data || !preg_match('/^data:image\/(png|jpeg|jpg);base64,/i', $signature->signature_data)) {
-                    Log::warning('addSignaturesToPdf: Firma sin datos válidos', [
+                    Log::warning('addSignaturesToPdf: Firma sin datos vÃ¡lidos', [
                         'acta_id' => $acta->id,
                         'signature_id' => $signature->id,
                         'has_data' => !empty($signature->signature_data)
@@ -2839,8 +2163,8 @@ exit /b %ERRORLEVEL%
                     // Insertar imagen en el PDF
                     $pdf->Image(
                         $tempImageFile,
-                        $position['x'],      // Posición X
-                        $position['y'],      // Posición Y
+                        $position['x'],      // PosiciÃ³n X
+                        $position['y'],      // PosiciÃ³n Y
                         $position['width'],  // Ancho
                         0,                   // Alto (auto proporcional)
                         '',                  // Tipo
@@ -2908,17 +2232,17 @@ exit /b %ERRORLEVEL%
      *
      * @param string $xlsxPath  Ruta absoluta al XLSX original (sin modificar)
      * @param Acta   $acta
-     * @return array  ['collaborator' => ['x'=>…,'y'=>…,'width'=>…], 'responsible' => […]]
+     * @return array  ['collaborator' => ['x'=>â€¦,'y'=>â€¦,'width'=>â€¦], 'responsible' => [â€¦]]
      */
 
-    // ──────────────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // PREPROCESADO DE CHECKBOXES PARA PDF
-    // ──────────────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /**
      * Lee los controles de formulario Checkbox del VML embebido en el XLSX,
-     * determina su estado (marcado/desmarcado) y lo inyecta como Unicode ☑/☐
-     * directamente en la celda de la hoja de cálculo.
+     * determina su estado (marcado/desmarcado) y lo inyecta como Unicode â˜‘/â˜
+     * directamente en la celda de la hoja de cÃ¡lculo.
      *
      * Opera solo sobre la copia temporal ($xlsxPath = safeInputFile), nunca sobre
      * el draft original. LibreOffice luego convierte ese archivo y el PDF muestra
@@ -2967,13 +2291,13 @@ exit /b %ERRORLEVEL%
                     $row = (int)$m[2];
                 }
 
-                // Celda vinculada (FmlaLink) → su valor TRUE/FALSE refleja interacción del usuario
+                // Celda vinculada (FmlaLink) â†’ su valor TRUE/FALSE refleja interacciÃ³n del usuario
                 $linkedRef = null;
                 if (preg_match('/<x:FmlaLink>\$?([A-Z]+)\$?(\d+)<\/x:FmlaLink>/i', $body, $m)) {
                     $linkedRef = strtoupper($m[1]) . $m[2];
                 }
 
-                // Estado según el VML (fallback si no hay celda vinculada)
+                // Estado segÃºn el VML (fallback si no hay celda vinculada)
                 $vmlChecked = (bool)preg_match('/<x:Checked>\s*[1-9]\s*<\/x:Checked>/i', $body);
 
                 $checkboxes[] = compact('col', 'row', 'linkedRef', 'vmlChecked');
@@ -2985,22 +2309,22 @@ exit /b %ERRORLEVEL%
             }
 
             // 4. Leer valores de celdas vinculadas desde sheet1.xml
-            // Formato: <c r="C3" ...><v>1</v></c>  (1=TRUE, 0/vacío=FALSE)
+            // Formato: <c r="C3" ...><v>1</v></c>  (1=TRUE, 0/vacÃ­o=FALSE)
             $cellValues = [];
             preg_match_all('/<c\b[^>]*\br="([A-Z]+\d+)"[^>]*>.*?<v>([^<]*)<\/v>.*?<\/c>/si', $sheetXml, $cv);
             foreach ($cv[1] as $i => $ref) {
                 $cellValues[strtoupper($ref)] = trim($cv[2][$i]);
             }
 
-            // 5. Construir mapa de inyecciones: solo celdas vacías (no existentes en el XML)
+            // 5. Construir mapa de inyecciones: solo celdas vacÃ­as (no existentes en el XML)
             // NO usamos la etiqueta VML porque suele estar truncada; el texto del template
-            // ya existe en celdas adyacentes. Solo inyectamos el carácter ☑/☐.
+            // ya existe en celdas adyacentes. Solo inyectamos el carÃ¡cter â˜‘/â˜.
             $injections = [];
             foreach ($checkboxes as $cb) {
                 $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($cb['col'] + 1);
                 $cellRef   = $colLetter . ($cb['row'] + 1);
 
-                // Saltar si la celda ya tiene contenido en el XML — no sobreescribir
+                // Saltar si la celda ya tiene contenido en el XML â€” no sobreescribir
                 $cellExists = (bool)preg_match(
                     '/<c\b[^>]*\br="' . preg_quote($cellRef, '/') . '"[^>]*>/i',
                     $sheetXml
@@ -3015,7 +2339,7 @@ exit /b %ERRORLEVEL%
                     $isChecked = $cb['vmlChecked'];
                 }
 
-                $injections[$cellRef] = $isChecked ? '☑' : '☐';
+                $injections[$cellRef] = $isChecked ? 'â˜‘' : 'â˜';
             }
 
             if (empty($injections)) {
@@ -3033,7 +2357,7 @@ exit /b %ERRORLEVEL%
 
                 $newCell = '<c r="' . $ref . '" t="inlineStr"><is><t>' . $xmlText . '</t></is></c>';
 
-                // Insertar al inicio de la fila (la celda no existe, según verificación anterior)
+                // Insertar al inicio de la fila (la celda no existe, segÃºn verificaciÃ³n anterior)
                 $sheet = preg_replace(
                     '/(<row\b[^>]*\br="' . preg_quote((string)$rowNum, '/') . '"[^>]*>)/i',
                     '$1' . $newCell,
@@ -3051,7 +2375,7 @@ exit /b %ERRORLEVEL%
             ]);
 
         } catch (\Throwable $e) {
-            Log::warning('preprocessXlsxFormControls: error (se ignora, PDF continuará sin checkboxes)', [
+            Log::warning('preprocessXlsxFormControls: error (se ignora, PDF continuarÃ¡ sin checkboxes)', [
                 'error' => $e->getMessage(),
                 'line'  => $e->getLine(),
             ]);
@@ -3104,17 +2428,17 @@ exit /b %ERRORLEVEL%
 
             usort($firmaCells, fn($a, $b) => $a['row'] <=> $b['row'] ?: $a['colIdx'] <=> $b['colIdx']);
 
-            // 2. Acumular alturas de fila (pt → mm). Default ~15pt ≈ 5.3mm
+            // 2. Acumular alturas de fila (pt â†’ mm). Default ~15pt â‰ˆ 5.3mm
             $maxRow = max(array_column($firmaCells, 'row')) + 3;
             $yAcum = []; // yAcum[r] = mm desde el tope hasta el inicio de la fila r
             $cumY  = 0.0;
             for ($r = 1; $r <= $maxRow; $r++) {
                 $yAcum[$r] = $cumY;
                 $h = $sheet->getRowDimension($r)->getRowHeight();
-                $cumY += ($h > 0 ? $h : 15.0) * 0.353; // pt → mm
+                $cumY += ($h > 0 ? $h : 15.0) * 0.353; // pt â†’ mm
             }
 
-            // 3. Acumular anchos de columna (chars → mm). Default ~8.43 chars ≈ 15.6mm
+            // 3. Acumular anchos de columna (chars â†’ mm). Default ~8.43 chars â‰ˆ 15.6mm
             $maxColIdx = max(array_column($firmaCells, 'colIdx')) + 3;
             $xAcum = []; // xAcum[c] = mm desde el borde izq hasta inicio de columna c
             $cumX  = 0.0;
@@ -3122,13 +2446,13 @@ exit /b %ERRORLEVEL%
                 $xAcum[$c] = $cumX;
                 $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c);
                 $w = $sheet->getColumnDimension($colLetter)->getWidth();
-                $cumX += ($w > 0 ? $w : 8.43) * 1.85; // chars → mm (aprox)
+                $cumX += ($w > 0 ? $w : 8.43) * 1.85; // chars â†’ mm (aprox)
             }
 
             $spreadsheet->disconnectWorksheets();
             unset($spreadsheet);
 
-            // 4. Asignar posición a cada rol
+            // 4. Asignar posiciÃ³n a cada rol
             $positions = $default;
             foreach ($firmaCells as $cell) {
                 $role = in_array($cell['role'] ?? '', ['responsible', 'admin', 'gestor'], true)
@@ -3139,7 +2463,7 @@ exit /b %ERRORLEVEL%
                     continue; // ya asignado
                 }
 
-                // La firma va en la fila SIGUIENTE al label "Firma:" (celda vacía debajo)
+                // La firma va en la fila SIGUIENTE al label "Firma:" (celda vacÃ­a debajo)
                 $sigRow = $cell['row'] + 1;
                 $y = ($yAcum[$sigRow] ?? $yAcum[$cell['row']]) + 3; // +3mm margen
                 $x = ($xAcum[$cell['colIdx']] ?? 0) + 3;             // +3mm margen
@@ -3182,18 +2506,18 @@ exit /b %ERRORLEVEL%
      */
     private function getSignaturePositions($template): array
     {
-        // Posiciones por defecto si no hay configuración
-        // Coordenadas ajustadas: más a la izquierda y más abajo
+        // Posiciones por defecto si no hay configuraciÃ³n
+        // Coordenadas ajustadas: mÃ¡s a la izquierda y mÃ¡s abajo
         $defaultPositions = [
-            'collaborator' => ['x' => 45, 'y' => 195, 'width' => 45],  // Más izquierda y abajo
-            'responsible' => ['x' => 150, 'y' => 195, 'width' => 45]  // Más izquierda y abajo
+            'collaborator' => ['x' => 45, 'y' => 195, 'width' => 45],  // MÃ¡s izquierda y abajo
+            'responsible' => ['x' => 150, 'y' => 195, 'width' => 45]  // MÃ¡s izquierda y abajo
         ];
         
         if (!$template) {
             return $defaultPositions;
         }
         
-        // Intentar obtener configuración desde pdf_settings_json
+        // Intentar obtener configuraciÃ³n desde pdf_settings_json
         $pdfSettings = null;
         if (isset($template->pdf_settings_json)) {
             $pdfSettings = json_decode($template->pdf_settings_json, true);

@@ -204,7 +204,7 @@ class ReportController extends Controller
 
     private function baseQuery(string $category, Request $request)
     {
-        $q = Asset::with(['type', 'status', 'branch'])
+        $q = Asset::with(['type', 'status', 'branch', 'provider'])
             ->whereHas('type', fn($q) => $q->where('category', $category));
 
         if ($request->filled('q')) {

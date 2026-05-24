@@ -28,6 +28,31 @@ class Collaborator extends Model
     protected $casts = [];
 
     /**
+     * Scope de filtro por sucursal para listados (Sprint 2 - segregacion por branch).
+     *
+     * Regla:
+     *   - Admin / Gestor_General / Auditor ven TODOS los colaboradores.
+     *   - Otros roles con branch_id: solo colaboradores de su sucursal.
+     *   - Usuarios sin branch_id: sin filtro (edge).
+     */
+    public function scopeForUser($query, $user)
+    {
+        if (!$user) {
+            return $query;
+        }
+
+        if ($user->hasAnyRole(['Admin', 'Gestor_General', 'Auditor'])) {
+            return $query;
+        }
+
+        if (!$user->branch_id) {
+            return $query;
+        }
+
+        return $query->where($this->getTable() . '.branch_id', $user->branch_id);
+    }
+
+    /**
      * Hook: antes de cada save, recalcular document_hash desde el documento en claro.
      *
      * document_hash es HMAC-SHA256(documento, AXVOS_DATA_PEPPER). Es deterministico

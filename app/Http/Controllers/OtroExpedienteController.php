@@ -83,6 +83,14 @@ class OtroExpedienteController extends Controller
 
     public function showCollaborator(Collaborator $collaborator)
     {
+        // Sprint 2 (IDOR fix): non-Admin solo ve colaboradores de su propia sucursal.
+        $user = auth()->user();
+        abort_unless(
+            $user && ($user->hasRole('Admin') || $collaborator->branch_id === $user->branch_id),
+            403,
+            'No tienes permiso para ver este expediente.'
+        );
+
         $activeItems     = $this->activeItemsByCollaborator($collaborator);
         $actaIds         = $this->actasByCollaborator($collaborator);
         $newAssignmentId = request()->integer('nuevo_assignment', 0) ?: null;

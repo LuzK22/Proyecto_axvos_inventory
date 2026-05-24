@@ -29,8 +29,8 @@ class SettingsController extends Controller
             'company_email'             => 'nullable|email|max:255',
             'system_name'               => 'required|string|max:255',
             'system_slogan'             => 'nullable|string|max:255',
-            'acta_header_text'          => 'nullable|string',
-            'acta_footer_text'          => 'nullable|string',
+            'acta_header_text'          => 'nullable|string|max:5000',
+            'acta_footer_text'          => 'nullable|string|max:5000',
             // SVG excluido: puede contener <script> embebido y provocar XSS same-origin.
             'company_logo'              => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
             'user_email_domains'        => 'nullable|string|max:500',

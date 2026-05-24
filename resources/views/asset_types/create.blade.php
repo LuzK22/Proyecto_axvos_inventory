@@ -2,20 +2,24 @@
 
 @section('title', 'Crear Tipo ' . ($category === 'TI' ? 'TI' : 'de Activo General'))
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-            @if($category === 'TI')
-                <li class="breadcrumb-item"><a href="{{ route('tech.assets.hub') }}">Activos TI</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('tech.types.index') }}">Tipos TI</a></li>
-            @else
-                <li class="breadcrumb-item"><a href="{{ route('assets.hub') }}">Otros Activos</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('asset-types.index', 'OTRO') }}">Tipos</a></li>
-            @endif
-            <li class="breadcrumb-item active">Crear Tipo</li>
-        </ol>
-    </nav>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        @if($category === 'TI')
+            <li><a href="{{ route('tech.assets.hub') }}">Activos TI</a></li>
+            <li><a href="{{ route('tech.types.index') }}">Tipos TI</a></li>
+        @else
+            <li><a href="{{ route('assets.hub') }}">Otros Activos</a></li>
+            <li><a href="{{ route('asset-types.index', 'OTRO') }}">Tipos</a></li>
+        @endif
+        <li class="active">Crear Tipo</li>
+    </ul>
+</div>
 @stop
 
 @section('content')
@@ -23,15 +27,14 @@
 <div class="row justify-content-center">
     <div class="col-lg-6 col-md-8">
 
-        <div class="card shadow-sm">
-            <div class="card-header py-2" style="border-left:4px solid #1e3a8a;">
-                <h6 class="mb-0 font-weight-bold">
-                    <i class="fas fa-plus-square mr-1 text-primary"></i>
-                    Nuevo Tipo de Activo
-                    <span class="badge badge-secondary ml-1" style="font-size:.7rem;">{{ $category }}</span>
-                </h6>
+        <div class="corp-card">
+            <div class="corp-card-header">
+                <span class="corp-card-title">
+                    <i class="fas fa-plus-square"></i> Nuevo Tipo de Activo
+                </span>
+                <span class="bs bs-gray">{{ $category }}</span>
             </div>
-            <div class="card-body">
+            <div style="padding:1.25rem;">
 
                 @if($errors->any())
                     <div class="alert alert-danger py-2">
@@ -55,7 +58,6 @@
                         <small class="text-muted">El código interno (3 letras) se genera automáticamente.</small>
                     </div>
 
-                    {{-- Subcategoría: aplica a TI y OTRO --}}
                     <div class="form-group">
                         <label class="font-weight-bold">Subcategoría</label>
                         <input type="text" name="subcategory" class="form-control"
@@ -94,16 +96,16 @@
 
                     <div class="d-flex justify-content-between align-items-center mt-4">
                         @if($category === 'TI')
-                            <a href="{{ route('tech.types.index') }}" class="btn btn-outline-secondary btn-sm">
-                                <i class="fas fa-arrow-left mr-1"></i> Volver al listado
+                            <a href="{{ route('tech.types.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+                                <i class="fas fa-arrow-left"></i> Volver al listado
                             </a>
                         @else
-                            <a href="{{ route('asset-types.index', 'OTRO') }}" class="btn btn-outline-secondary btn-sm">
-                                <i class="fas fa-arrow-left mr-1"></i> Volver al listado
+                            <a href="{{ route('asset-types.index', 'OTRO') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+                                <i class="fas fa-arrow-left"></i> Volver al listado
                             </a>
                         @endif
-                        <button type="submit" class="btn btn-primary btn-sm px-4">
-                            <i class="fas fa-save mr-1"></i> Guardar Tipo
+                        <button type="submit" class="btn-corp btn-corp-primary btn-corp-sm">
+                            <i class="fas fa-save"></i> Guardar Tipo
                         </button>
                     </div>
                 </form>
@@ -114,10 +116,4 @@
     </div>
 </div>
 
-@stop
-
-@section('css')
-<style>
-.card { border-radius: 10px; }
-</style>
 @stop

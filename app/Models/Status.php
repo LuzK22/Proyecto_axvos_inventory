@@ -3,9 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\LogOptions;
 
 class Status extends Model
 {
+    use SoftDeletes, LogsActivity;
+
     protected $fillable = ['name', 'color', 'active'];
 
     /**
@@ -70,6 +75,15 @@ class Status extends Model
     public function assets()
     {
         return $this->hasMany(Asset::class);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['name', 'color', 'active'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->setDescriptionForEvent(fn(string $eventName) => "Estado {$eventName}");
     }
 
     public function getBadgeClassAttribute(): string

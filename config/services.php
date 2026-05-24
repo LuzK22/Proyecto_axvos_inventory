@@ -44,4 +44,21 @@ return [
         'model' => env('GEMINI_MODEL', 'gemini-2.0-flash'),
     ],
 
+    /*
+     * Sprint 1: whitelist de hosts que SafeHttp puede contactar para descargar
+     * artefactos de ONLYOFFICE. Define como CSV en .env. Si está vacío, se
+     * deriva del host configurado en ONLYOFFICE_DOCUMENT_SERVER_URL.
+     */
+    'onlyoffice' => [
+        'allowed_hosts' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('ONLYOFFICE_ALLOWED_HOSTS', ''))
+        ))) ?: array_values(array_filter([
+            parse_url((string) env('ONLYOFFICE_DOCUMENT_SERVER_URL', ''), PHP_URL_HOST),
+            parse_url((string) env('ONLYOFFICE_APP_PUBLIC_URL', ''), PHP_URL_HOST),
+        ])),
+        // En desarrollo (host.docker.internal, 127.0.0.1) se requiere allow_private=true.
+        'allow_private_hosts' => (bool) env('ONLYOFFICE_ALLOW_PRIVATE_HOSTS', env('APP_ENV') !== 'production'),
+    ],
+
 ];

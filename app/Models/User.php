@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TracksUserChanges;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Activitylog\LogOptions;
@@ -12,7 +14,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, HasRoles, LogsActivity;
+    use HasFactory, Notifiable, HasRoles, LogsActivity, SoftDeletes, TracksUserChanges;
 
     protected $fillable = [
         'name',
@@ -28,6 +30,7 @@ class User extends Authenticatable
         'locked_until',
         'default_signature_type',
         'default_signature_data',
+        'updated_by',
     ];
 
     protected $hidden = [
@@ -101,19 +104,7 @@ class User extends Authenticatable
      */
     public function twoFactorSecretSafe(): ?string
     {
-        $raw = $this->getRawOriginal('two_factor_secret');
-
-        if (empty($raw)) {
-            return null;
-        }
-
-        try {
-            // El cast 'encrypted' ya descifra: acceder a la propiedad del modelo
-            return $this->two_factor_secret;
-        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
-            // Fallback: valor guardado como texto plano (datos legacy pre-cifrado)
-            return $raw;
-        }
+        return $this->two_factor_secret;
     }
 
     // ── Bloqueo de cuenta ───────────────────────────────────────────

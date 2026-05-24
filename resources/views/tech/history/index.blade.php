@@ -2,155 +2,158 @@
 
 @section('title', 'Historial de Asignaciones TI')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('tech.assignments.hub') }}">Asignaciones TI</a></li>
-            <li class="breadcrumb-item active">Historial de Asignaciones</li>
-        </ol>
-    </nav>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('tech.assignments.hub') }}">Asignaciones TI</a></li>
+        <li class="active">Historial</li>
+    </ul>
+    <a href="{{ route('tech.assignments.hub') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
+    </a>
+</div>
 @stop
 
 @section('content')
 
-{{-- Filtros --}}
-<div class="alert alert-light border mb-3 py-2">
-    <small>
-        <strong>Alcance:</strong> este módulo muestra solo el historial de asignaciones TI (entregas/devoluciones).
-        El historial de bajas se gestiona en <strong>Bajas TI</strong>.
-    </small>
+<div class="alert alert-light border mb-3 py-2" style="border-radius:var(--corp-radius);font-size:.82rem;">
+    <i class="fas fa-info-circle mr-1 text-primary"></i>
+    <strong>Alcance:</strong> este módulo muestra solo el historial de asignaciones TI (entregas/devoluciones).
+    El historial de bajas se gestiona en <strong>Bajas TI</strong>.
 </div>
 
-<div class="card card-outline card-secondary">
-    <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-filter mr-1"></i> Filtros</h3>
-        <div class="card-tools">
-            <button type="button" class="btn btn-tool" data-card-widget="collapse">
-                <i class="fas fa-minus"></i>
-            </button>
-        </div>
-    </div>
-    <div class="card-body">
-        <form method="GET" action="{{ route('tech.history.index') }}" class="row">
-            <div class="col-md-5">
-                <label>Buscar por Colaborador (nombre o cédula)</label>
-                <input type="text" name="collaborator" class="form-control"
+{{-- Filtros --}}
+<div class="corp-filter-card">
+    <form method="GET" action="{{ route('tech.history.index') }}">
+        <div class="d-flex flex-wrap align-items-end" style="gap:8px;">
+            <div>
+                <label class="d-block" style="font-size:.78rem;font-weight:600;color:var(--corp-muted);margin-bottom:3px;">
+                    Colaborador (nombre o cédula)
+                </label>
+                <input type="text" name="collaborator" class="form-control form-control-sm"
                        value="{{ request('collaborator') }}"
-                       placeholder="Ej: Juan García o 123456789">
+                       placeholder="Ej: Juan García o 123456789" style="min-width:260px;">
             </div>
-            <div class="col-md-3">
-                <label>Estado</label>
-                <select name="status" class="form-control">
+            <div>
+                <label class="d-block" style="font-size:.78rem;font-weight:600;color:var(--corp-muted);margin-bottom:3px;">Estado</label>
+                <select name="status" class="form-control form-control-sm">
                     <option value="">Todos</option>
                     <option value="activa"   {{ request('status') === 'activa'   ? 'selected' : '' }}>Activa</option>
                     <option value="devuelta" {{ request('status') === 'devuelta' ? 'selected' : '' }}>Devuelta</option>
                 </select>
             </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="fas fa-search mr-1"></i> Buscar
-                </button>
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <a href="{{ route('tech.history.index') }}" class="btn btn-secondary w-100">
-                    <i class="fas fa-times mr-1"></i> Limpiar
+            <button type="submit" class="btn-corp btn-corp-primary btn-corp-sm">
+                <i class="fas fa-search"></i> Buscar
+            </button>
+            @if(request('collaborator') || request('status'))
+                <a href="{{ route('tech.history.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+                    <i class="fas fa-times"></i> Limpiar
                 </a>
-            </div>
-        </form>
-    </div>
+            @endif
+        </div>
+    </form>
 </div>
 
 {{-- Resultados --}}
-<div class="card card-outline card-primary">
-    <div class="card-header">
-        <h3 class="card-title">
-            <i class="fas fa-list mr-1"></i> Historial
-            <span class="badge badge-info ml-1">{{ $assignments->total() }} registros</span>
-        </h3>
+<div class="corp-card">
+    <div class="corp-card-header">
+        <span class="corp-card-title">
+            <i class="fas fa-list"></i> Historial de Asignaciones TI
+        </span>
+        <span class="bs bs-info">{{ $assignments->total() }} registro(s)</span>
     </div>
-    <div class="card-body p-0">
-        @if($assignments->isEmpty())
-            <div class="text-center p-5 text-muted">
-                <i class="fas fa-inbox fa-3x mb-3 d-block"></i>
-                No se encontraron registros.
-            </div>
-        @else
-            <table class="table table-hover table-sm mb-0">
-                <thead class="thead-light">
-                    <tr>
-                        <th>#</th>
-                        <th>Receptor</th>
-                        <th>Modalidad</th>
-                        <th>Activos</th>
-                        <th>Fecha Asignación</th>
-                        <th>Estado</th>
-                        <th>Registrado por</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($assignments as $assignment)
-                        <tr>
-                            <td><small class="text-muted">#{{ $assignment->id }}</small></td>
-                            <td>
-                                @if($assignment->collaborator)
-                                    <a href="{{ route('collaborators.show', $assignment->collaborator) }}">
-                                        {{ $assignment->collaborator->full_name }}
-                                    </a><br>
-                                    <small class="text-muted">CC {{ $assignment->collaborator->document }}</small>
-                                @else
-                                    <span class="font-weight-bold text-dark">
-                                        {{ $assignment->area?->name ? 'Área: ' . $assignment->area->name : 'Sin colaborador' }}
-                                    </span><br>
-                                    <small class="text-muted">{{ \App\Models\Assignment::destinationLabel($assignment->destination_type ?? 'collaborator') }}</small>
-                                @endif
-                            </td>
-                            <td>
-                                @php
-                                    $mod = $assignment->collaborator->modalidad_trabajo ?? ($assignment->work_modality ?? 'presencial');
-                                    $bc = match($mod) { 'remoto' => 'badge-info', 'hibrido' => 'badge-warning text-dark', default => 'badge-success' };
-                                    $ml = match($mod) { 'remoto' => 'Remoto', 'hibrido' => 'Híbrido', default => 'Presencial' };
-                                @endphp
-                                <span class="badge {{ $bc }}">{{ $ml }}</span>
-                            </td>
-                            <td>
-                                <small>
-                                    @foreach($assignment->assignmentAssets->take(2) as $aa)
-                                        <span class="{{ $aa->isReturned() ? 'text-muted' : 'text-success' }}">
-                                            {{ $aa->asset->internal_code }}@if(!$loop->last), @endif
-                                        </span>
-                                    @endforeach
-                                    @if($assignment->assignmentAssets->count() > 2)
-                                        <span class="text-muted">+{{ $assignment->assignmentAssets->count() - 2 }} más</span>
-                                    @endif
-                                </small>
-                            </td>
-                            <td>{{ $assignment->assignment_date->format('d/m/Y') }}</td>
-                            <td>
-                                @if($assignment->status === 'activa')
-                                    <span class="badge badge-success">Activa</span>
-                                @else
-                                    <span class="badge badge-secondary">Devuelta</span>
-                                @endif
-                            </td>
-                            <td><small>{{ $assignment->assignedBy?->name ?? '-' }}</small></td>
-                            <td>
-                                <a href="{{ route('tech.assignments.show', $assignment) }}"
-                                   class="btn btn-xs btn-info">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
+
+    <div class="table-responsive">
+        <table class="corp-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Receptor</th>
+                    <th>Modalidad</th>
+                    <th>Activos</th>
+                    <th>Fecha</th>
+                    <th>Estado</th>
+                    <th>Registrado por</th>
+                    <th class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($assignments as $assignment)
+                @php
+                    $mod = $assignment->collaborator->modalidad_trabajo ?? ($assignment->work_modality ?? 'presencial');
+                    $modBs  = match($mod) { 'remoto' => 'bs-info', 'hibrido' => 'bs-warning', default => 'bs-success' };
+                    $modLbl = match($mod) { 'remoto' => 'Remoto', 'hibrido' => 'Híbrido', default => 'Presencial' };
+                @endphp
+                <tr>
+                    <td style="color:var(--corp-muted);font-size:.78rem;">#{{ $assignment->id }}</td>
+                    <td>
+                        @if($assignment->collaborator)
+                            <a href="{{ route('collaborators.show', $assignment->collaborator) }}"
+                               style="font-weight:600;color:var(--corp-text);text-decoration:none;">
+                                {{ $assignment->collaborator->full_name }}
+                            </a>
+                            <small class="d-block" style="color:var(--corp-muted);">CC {{ $assignment->collaborator->document }}</small>
+                        @else
+                            <span style="font-weight:600;">
+                                {{ $assignment->area?->name ? 'Área: ' . $assignment->area->name : 'Sin colaborador' }}
+                            </span>
+                            <small class="d-block" style="color:var(--corp-muted);">
+                                {{ \App\Models\Assignment::destinationLabel($assignment->destination_type ?? 'collaborator') }}
+                            </small>
+                        @endif
+                    </td>
+                    <td><span class="bs {{ $modBs }}">{{ $modLbl }}</span></td>
+                    <td>
+                        <small>
+                            @foreach($assignment->assignmentAssets->take(2) as $aa)
+                                <span style="color:{{ $aa->isReturned() ? 'var(--corp-muted)' : 'var(--corp-primary)' }};">
+                                    {{ $aa->asset->internal_code }}@if(!$loop->last), @endif
+                                </span>
+                            @endforeach
+                            @if($assignment->assignmentAssets->count() > 2)
+                                <span style="color:var(--corp-muted);">+{{ $assignment->assignmentAssets->count() - 2 }} más</span>
+                            @endif
+                        </small>
+                    </td>
+                    <td style="font-size:.78rem;color:var(--corp-muted);">{{ $assignment->assignment_date->format('d/m/Y') }}</td>
+                    <td>
+                        @if($assignment->status === 'activa')
+                            <span class="bs bs-success">Activa</span>
+                        @else
+                            <span class="bs bs-gray">Devuelta</span>
+                        @endif
+                    </td>
+                    <td style="font-size:.78rem;color:var(--corp-muted);">{{ $assignment->assignedBy?->name ?? '—' }}</td>
+                    <td class="text-center">
+                        <a href="{{ route('tech.assignments.show', $assignment) }}" class="btn-corp-icon" title="Ver detalle">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                @empty
+                <tr>
+                    <td colspan="8">
+                        <div class="corp-empty">
+                            <i class="fas fa-inbox"></i>
+                            <h6>Sin registros</h6>
+                            <p>No se encontraron asignaciones con los filtros aplicados.</p>
+                        </div>
+                    </td>
+                </tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
+
     @if($assignments->hasPages())
-        <div class="card-footer">
-            {{ $assignments->withQueryString()->links() }}
-        </div>
+    <div class="corp-card-footer">
+        {{ $assignments->withQueryString()->links() }}
+    </div>
     @endif
 </div>
 

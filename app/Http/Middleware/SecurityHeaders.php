@@ -37,7 +37,9 @@ class SecurityHeaders
             $frameSrc .= " {$onlyOfficeOrigin}";
         }
 
-        $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        // Sprint 1: DENY por defecto. Relajado a SAMEORIGIN sólo cuando se sirve el iframe
+        // de ONLYOFFICE (mismo origen vía proxy). Si se requiere embed externo, ajustar aquí.
+        $response->headers->set('X-Frame-Options', $onlyOfficeOrigin !== '' ? 'SAMEORIGIN' : 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -53,9 +55,11 @@ class SecurityHeaders
             "frame-ancestors 'self';"
         );
 
-        // HSTS — solo activar si APP_URL usa HTTPS en producción
-        // Instrucción al navegador: forzar HTTPS por 1 año, incluir subdominios
-        if (str_starts_with((string) config('app.url', ''), 'https://')) {
+        // HSTS — Sprint 1: forzar siempre cuando APP_ENV=production (con o sin https en APP_URL,
+        // el operador de infraestructura debe garantizar TLS terminator). Para entornos de
+        // desarrollo (no production) no se emite HSTS para evitar caché agresivo del navegador.
+        if (config('app.env') === 'production'
+            || str_starts_with((string) config('app.url', ''), 'https://')) {
             $response->headers->set(
                 'Strict-Transport-Security',
                 'max-age=31536000; includeSubDomains'

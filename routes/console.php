@@ -24,3 +24,11 @@ Schedule::command('backup:clean')
 Schedule::command('notifications:check-loans')
     ->dailyAt('07:00')
     ->appendOutputTo(storage_path('logs/notifications.log'));
+
+Schedule::command('inventory:check-warranties')
+    ->dailyAt('07:15')
+    ->appendOutputTo(storage_path('logs/notifications.log'));
+
+Schedule::command('inventory:check-licenses')
+    ->dailyAt('07:20')
+    ->appendOutputTo(storage_path('logs/notifications.log'));

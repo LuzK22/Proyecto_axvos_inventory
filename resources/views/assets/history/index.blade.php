@@ -1,13 +1,19 @@
 @extends('adminlte::page')
 @section('title', 'Historial - Otros Activos')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <h1 class="m-0">
-        <i class="fas fa-history text-secondary mr-2"></i>Historial - Otros Activos
-    </h1>
-    <a href="{{ route('assets.hub') }}" class="btn btn-secondary btn-sm">
-        <i class="fas fa-arrow-left mr-1"></i>Volver al hub
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('assets.hub') }}">Otros Activos</a></li>
+        <li class="active">Historial</li>
+    </ul>
+    <a href="{{ route('assets.hub') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver al Hub
     </a>
 </div>
 @stop
@@ -15,183 +21,213 @@
 @section('content')
 @include('partials._alerts')
 
-<div class="card card-outline card-primary mb-3">
-    <div class="card-body py-2 d-flex flex-wrap" style="gap:.45rem;">
-        <span class="badge badge-primary px-3 py-2">Activos OTRO: {{ $totalAssetsCount }}</span>
-        <span class="badge badge-info px-3 py-2">Asignaciones activas: {{ $activeAssignmentsCount }}</span>
-        <span class="badge badge-warning px-3 py-2">Prestamos activos/vencidos: {{ $activeLoansCount }}</span>
-        <span class="badge badge-success px-3 py-2">Disponibles: {{ $availableAssetsCount }}</span>
+{{-- KPIs de resumen --}}
+<div class="row mb-3">
+    <div class="col-6 col-md-3 mb-2">
+        <div class="corp-card" style="padding:.75rem 1rem;">
+            <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);">Activos OTRO</div>
+            <div style="font-size:1.5rem;font-weight:900;color:var(--corp-text);">{{ $totalAssetsCount }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 mb-2">
+        <div class="corp-card" style="padding:.75rem 1rem;">
+            <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);">Asignaciones activas</div>
+            <div style="font-size:1.5rem;font-weight:900;color:#0369a1;">{{ $activeAssignmentsCount }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 mb-2">
+        <div class="corp-card" style="padding:.75rem 1rem;">
+            <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);">Préstamos activos</div>
+            <div style="font-size:1.5rem;font-weight:900;color:#92400e;">{{ $activeLoansCount }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3 mb-2">
+        <div class="corp-card" style="padding:.75rem 1rem;">
+            <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);">Disponibles</div>
+            <div style="font-size:1.5rem;font-weight:900;color:#065f46;">{{ $availableAssetsCount }}</div>
+        </div>
     </div>
 </div>
 
-<div class="card card-outline card-primary mb-3">
-    <div class="card-body py-2">
-        <form method="GET" class="form-inline" style="gap:8px;">
-            <input type="text" name="q" value="{{ request('q') }}" class="form-control form-control-sm"
-                   placeholder="Buscar por codigo, marca, modelo, colaborador o area..." style="min-width:320px;">
-            <select name="event_type" class="form-control form-control-sm">
-                <option value="">Todos los eventos</option>
-                @foreach($eventTypes as $key => $label)
-                    <option value="{{ $key }}" {{ request('event_type') === $key ? 'selected' : '' }}>
-                        {{ $label }}
-                    </option>
+{{-- Filtros --}}
+<div class="corp-filter-card">
+    <form method="GET" class="d-flex flex-wrap align-items-center" style="gap:8px;">
+        <input type="text" name="q" value="{{ request('q') }}" class="form-control form-control-sm"
+               placeholder="Código, marca, modelo, colaborador..." style="min-width:280px;">
+        <select name="event_type" class="form-control form-control-sm" style="max-width:180px;">
+            <option value="">Todos los eventos</option>
+            @foreach($eventTypes as $key => $label)
+                <option value="{{ $key }}" {{ request('event_type') === $key ? 'selected' : '' }}>
+                    {{ $label }}
+                </option>
+            @endforeach
+        </select>
+        @if(($subcategories ?? collect())->count())
+            <select name="subcategory" class="form-control form-control-sm" style="max-width:160px;">
+                <option value="">Todas las subcategorías</option>
+                @foreach($subcategories as $sub)
+                    <option value="{{ $sub }}" {{ request('subcategory') === $sub ? 'selected' : '' }}>{{ $sub }}</option>
                 @endforeach
             </select>
-            @if(($subcategories ?? collect())->count())
-                <select name="subcategory" class="form-control form-control-sm">
-                    <option value="">Todas las subcategorias</option>
-                    @foreach($subcategories as $sub)
-                        <option value="{{ $sub }}" {{ request('subcategory') === $sub ? 'selected' : '' }}>{{ $sub }}</option>
-                    @endforeach
-                </select>
-            @endif
-            <button type="submit" class="btn btn-sm btn-primary">
-                <i class="fas fa-filter mr-1"></i>Filtrar
-            </button>
-            @if(request()->hasAny(['q', 'event_type', 'subcategory']))
-                <a href="{{ route('assets.history.index') }}" class="btn btn-sm btn-outline-secondary">
-                    <i class="fas fa-times mr-1"></i>Limpiar
-                </a>
-            @endif
-        </form>
+        @endif
+        <button type="submit" class="btn-corp btn-corp-primary btn-corp-sm">
+            <i class="fas fa-filter"></i> Filtrar
+        </button>
+        @if(request()->hasAny(['q', 'event_type', 'subcategory']))
+            <a href="{{ route('assets.history.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+                <i class="fas fa-times"></i> Limpiar
+            </a>
+        @endif
+    </form>
+</div>
+
+{{-- Eventos --}}
+<div class="corp-card mb-3">
+    <div class="corp-card-header" style="cursor:pointer;" data-toggle="collapse" data-target="#eventsSection">
+        <span class="corp-card-title">
+            <i class="fas fa-stream"></i> Eventos de historial
+        </span>
+        <span class="bs bs-primary">{{ $events->total() }}</span>
+    </div>
+    <div id="eventsSection">
+        <div class="table-responsive">
+            <table class="corp-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Activo</th>
+                        <th>Evento</th>
+                        <th>Detalle</th>
+                        <th>Usuario</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($events as $event)
+                    <tr>
+                        <td style="font-size:.78rem;color:var(--corp-muted);">{{ $event->created_at?->format('d/m/Y H:i') }}</td>
+                        <td>
+                            <code class="td-code" style="font-size:.78rem;">{{ $event->asset?->internal_code ?? '—' }}</code>
+                            <small class="d-block" style="color:var(--corp-muted);">{{ $event->asset?->type?->name ?? '—' }}</small>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ $event->event_color }}" style="font-size:.68rem;">
+                                {{ $event->event_label }}
+                            </span>
+                        </td>
+                        <td><small>{{ $event->notes ?: '—' }}</small></td>
+                        <td style="font-size:.78rem;color:var(--corp-muted);">{{ $event->user?->name ?? '—' }}</td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="5">
+                            <div class="corp-empty">
+                                <i class="fas fa-inbox"></i>
+                                <h6>Sin eventos</h6>
+                                <p>No hay eventos para los filtros seleccionados.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if($events->hasPages())
+            <div class="corp-card-footer">{{ $events->links() }}</div>
+        @endif
     </div>
 </div>
 
-<div id="historyAccordion">
-    <div class="card card-outline card-secondary mb-2">
-        <div class="card-header py-2">
-            <button class="btn btn-link p-0 text-dark font-weight-bold" data-toggle="collapse" data-target="#eventsSection" aria-expanded="true">
-                <i class="fas fa-stream mr-1"></i> Eventos de historial ({{ $events->total() }})
-            </button>
-        </div>
-        <div id="eventsSection" class="collapse show" data-parent="#historyAccordion">
-            <div class="card-body p-0">
-                @if($events->isEmpty())
-                    <div class="text-center py-4 text-muted">No hay eventos para los filtros seleccionados.</div>
-                @else
-                    <div class="table-responsive">
-                        <table class="table table-sm table-hover mb-0">
-                            <thead class="thead-light" style="font-size:.75rem;text-transform:uppercase;">
-                            <tr>
-                                <th>Fecha</th>
-                                <th>Activo</th>
-                                <th>Evento</th>
-                                <th>Detalle</th>
-                                <th>Usuario</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            @foreach($events as $event)
-                                <tr>
-                                    <td><small>{{ $event->created_at?->format('d/m/Y H:i') }}</small></td>
-                                    <td>
-                                        <code>{{ $event->asset?->internal_code ?? '-' }}</code>
-                                        <small class="d-block text-muted">{{ $event->asset?->type?->name ?? '-' }}</small>
-                                    </td>
-                                    <td>
-                                        <span class="badge badge-{{ $event->event_color }}" style="font-size:.68rem;">
-                                            {{ $event->event_label }}
-                                        </span>
-                                    </td>
-                                    <td><small class="d-block">{{ $event->notes ?: '-' }}</small></td>
-                                    <td><small>{{ $event->user?->name ?? '-' }}</small></td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-            @if($events->hasPages())
-                <div class="card-footer py-2">{{ $events->links() }}</div>
-            @endif
-        </div>
+{{-- Asignaciones --}}
+<div class="corp-card mb-3">
+    <div class="corp-card-header" style="cursor:pointer;" data-toggle="collapse" data-target="#assignmentsSection">
+        <span class="corp-card-title">
+            <i class="fas fa-user-tag"></i> Historial de asignaciones
+        </span>
+        <span class="bs bs-info">{{ $assignmentsHistory->total() }}</span>
     </div>
-
-    <div class="card card-outline card-info mb-2">
-        <div class="card-header py-2">
-            <button class="btn btn-link p-0 text-dark font-weight-bold" data-toggle="collapse" data-target="#assignmentsSection" aria-expanded="false">
-                <i class="fas fa-user-tag mr-1"></i> Historial de asignaciones ({{ $assignmentsHistory->total() }})
-            </button>
+    <div id="assignmentsSection" class="collapse">
+        <div class="table-responsive">
+            <table class="corp-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Destinatario</th>
+                        <th>Activos</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($assignmentsHistory as $a)
+                    <tr>
+                        <td style="color:var(--corp-muted);font-size:.78rem;">#{{ $a->id }}</td>
+                        <td style="font-size:.85rem;">{{ $a->recipient_name }}</td>
+                        <td><span class="bs bs-primary">{{ $a->assignmentAssets->count() }}</span></td>
+                        <td style="font-size:.78rem;color:var(--corp-muted);">{{ $a->assignment_date?->format('d/m/Y') }}</td>
+                        <td><span class="bs {{ $a->status === 'activa' ? 'bs-success' : 'bs-gray' }}">{{ ucfirst($a->status) }}</span></td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="5" class="text-center py-4" style="color:var(--corp-muted);">Sin asignaciones registradas.</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-        <div id="assignmentsSection" class="collapse" data-parent="#historyAccordion">
-            <div class="card-body p-0">
-                @if($assignmentsHistory->isEmpty())
-                    <div class="text-center py-4 text-muted">No hay asignaciones registradas para el filtro actual.</div>
-                @else
-                    <div class="table-responsive">
-                        <table class="table table-sm table-hover mb-0">
-                            <thead class="thead-light" style="font-size:.75rem;text-transform:uppercase;">
-                            <tr>
-                                <th>ID</th>
-                                <th>Destinatario</th>
-                                <th>Activos</th>
-                                <th>Fecha</th>
-                                <th>Estado</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            @foreach($assignmentsHistory as $a)
-                                <tr>
-                                    <td>#{{ $a->id }}</td>
-                                    <td>{{ $a->recipient_name }}</td>
-                                    <td>{{ $a->assignmentAssets->count() }}</td>
-                                    <td><small>{{ $a->assignment_date?->format('d/m/Y') }}</small></td>
-                                    <td>{{ ucfirst($a->status) }}</td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-            @if($assignmentsHistory->hasPages())
-                <div class="card-footer py-2">{{ $assignmentsHistory->links() }}</div>
-            @endif
-        </div>
+        @if($assignmentsHistory->hasPages())
+            <div class="corp-card-footer">{{ $assignmentsHistory->links() }}</div>
+        @endif
     </div>
+</div>
 
-    <div class="card card-outline card-success">
-        <div class="card-header py-2">
-            <button class="btn btn-link p-0 text-dark font-weight-bold" data-toggle="collapse" data-target="#assetsSection" aria-expanded="false">
-                <i class="fas fa-boxes mr-1"></i> Activos registrados ({{ $assets->total() }})
-            </button>
+{{-- Activos registrados --}}
+<div class="corp-card">
+    <div class="corp-card-header" style="cursor:pointer;" data-toggle="collapse" data-target="#assetsSection">
+        <span class="corp-card-title">
+            <i class="fas fa-boxes"></i> Activos registrados
+        </span>
+        <span class="bs bs-success">{{ $assets->total() }}</span>
+    </div>
+    <div id="assetsSection" class="collapse">
+        <div class="table-responsive">
+            <table class="corp-table">
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Tipo</th>
+                        <th>Marca / Modelo</th>
+                        <th>Estado</th>
+                        <th>Fecha registro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($assets as $asset)
+                    <tr>
+                        <td class="td-code">{{ $asset->internal_code }}</td>
+                        <td style="font-size:.82rem;">{{ $asset->type?->name ?? '—' }}</td>
+                        <td style="font-size:.82rem;">{{ trim(($asset->brand ?? '') . ' ' . ($asset->model ?? '')) ?: '—' }}</td>
+                        <td>
+                            @if($asset->status)
+                                <span class="badge badge-pill" style="background:{{ $asset->status->color ?? '#6c757d' }};color:#fff;font-size:.68rem;">
+                                    {{ $asset->status->name }}
+                                </span>
+                            @else
+                                <span style="color:var(--corp-muted-light);">—</span>
+                            @endif
+                        </td>
+                        <td style="font-size:.78rem;color:var(--corp-muted);">{{ $asset->created_at?->format('d/m/Y H:i') }}</td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="5" class="text-center py-4" style="color:var(--corp-muted);">Sin activos registrados.</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-        <div id="assetsSection" class="collapse" data-parent="#historyAccordion">
-            <div class="card-body p-0">
-                @if($assets->isEmpty())
-                    <div class="text-center py-4 text-muted">Sin activos registrados para el filtro actual.</div>
-                @else
-                    <div class="table-responsive">
-                        <table class="table table-sm table-hover mb-0">
-                            <thead class="thead-light" style="font-size:.75rem;text-transform:uppercase;">
-                            <tr>
-                                <th>Codigo</th>
-                                <th>Tipo</th>
-                                <th>Marca / Modelo</th>
-                                <th>Estado</th>
-                                <th>Fecha registro</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            @foreach($assets as $asset)
-                                <tr>
-                                    <td><code>{{ $asset->internal_code }}</code></td>
-                                    <td>{{ $asset->type?->name ?? '-' }}</td>
-                                    <td>{{ trim(($asset->brand ?? '') . ' ' . ($asset->model ?? '')) ?: '-' }}</td>
-                                    <td>{{ $asset->status?->name ?? '-' }}</td>
-                                    <td><small>{{ $asset->created_at?->format('d/m/Y H:i') }}</small></td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-            @if($assets->hasPages())
-                <div class="card-footer py-2">{{ $assets->links() }}</div>
-            @endif
-        </div>
+        @if($assets->hasPages())
+            <div class="corp-card-footer">{{ $assets->links() }}</div>
+        @endif
     </div>
 </div>
 @stop

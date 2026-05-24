@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\LoanCreated;
+use App\Events\LoanReturned;
+use App\Http\Requests\StoreOtroLoanRequest;
 use App\Models\Asset;
 use App\Models\AssetEvent;
 use App\Models\Branch;
@@ -67,18 +70,8 @@ class OtroLoanController extends Controller
         return view('assets.loans.create', compact('assets', 'collaborators', 'branches'));
     }
 
-    public function store(Request $request)
+    public function store(StoreOtroLoanRequest $request)
     {
-        $request->validate([
-            'asset_id' => 'required|exists:assets,id',
-            'destination_type' => 'required|in:collaborator,branch',
-            'collaborator_id' => 'required_if:destination_type,collaborator|nullable|exists:collaborators,id',
-            'destination_branch_id' => 'required_if:destination_type,branch|nullable|exists:branches,id',
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'notes' => 'nullable|string|max:1000',
-        ]);
-
         if (Loan::where('asset_id', $request->asset_id)->whereIn('status', ['activo', 'vencido'])->exists()) {
             return back()->withInput()->withErrors(['asset_id' => 'Este activo ya tiene un prestamo activo.']);
         }
@@ -102,6 +95,8 @@ class OtroLoanController extends Controller
         AssetEvent::log($asset, 'prestamo', $asset->status?->name ?? 'Disponible', [
             'notes' => "Prestamo OTRO registrado. Vence: {$loan->end_date->format('d/m/Y')}.",
         ]);
+
+        event(new LoanCreated($loan, Auth::id()));
 
         return redirect()->route('assets.loans.show', $loan)
             ->with('success', 'Prestamo registrado correctamente.')
@@ -155,6 +150,8 @@ class OtroLoanController extends Controller
         AssetEvent::log($loan->asset, 'devolucion', $loan->asset->status?->name ?? 'Disponible', [
             'notes' => "Devolucion de prestamo OTRO #{$loan->id}." . ($request->notes ? " {$request->notes}" : ''),
         ]);
+
+        event(new LoanReturned($loan, Auth::id()));
 
         return redirect()->route('assets.loans.index')->with('success', "Prestamo #{$loan->id} registrado como devuelto.");
     }

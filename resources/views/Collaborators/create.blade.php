@@ -2,13 +2,18 @@
 
 @section('title', 'Nuevo Colaborador')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-    <div class="d-flex justify-content-between align-items-center">
-        <h1 class="m-0"><i class="fas fa-user-plus text-primary mr-2"></i> Nuevo Colaborador</h1>
-        <a href="{{ route('collaborators.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left mr-1"></i> Volver
-        </a>
-    </div>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('collaborators.index') }}">Colaboradores</a></li>
+        <li class="active">Nuevo Colaborador</li>
+    </ul>
+</div>
 @stop
 
 @section('content')
@@ -21,8 +26,13 @@
     </div>
 @endif
 
-<div class="card card-outline card-primary">
-    <div class="card-body">
+<div class="corp-card">
+    <div class="corp-card-header">
+        <span class="corp-card-title">
+            <i class="fas fa-user-plus"></i> Nuevo Colaborador
+        </span>
+    </div>
+    <div style="padding:1.25rem;">
         <form method="POST" action="{{ route('collaborators.store') }}">
         @csrf
 
@@ -100,12 +110,12 @@
             </div>
         </div>
 
-        <div class="d-flex justify-content-end mt-2">
-            <a href="{{ route('collaborators.index') }}" class="btn btn-secondary mr-2">
-                <i class="fas fa-times mr-1"></i> Cancelar
+        <div class="d-flex justify-content-end mt-2" style="gap:.5rem;">
+            <a href="{{ route('collaborators.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+                <i class="fas fa-times"></i> Cancelar
             </a>
-            <button type="submit" class="btn btn-success">
-                <i class="fas fa-save mr-1"></i> Guardar Colaborador
+            <button type="submit" class="btn-corp btn-corp-success btn-corp-sm">
+                <i class="fas fa-save"></i> Guardar Colaborador
             </button>
         </div>
 

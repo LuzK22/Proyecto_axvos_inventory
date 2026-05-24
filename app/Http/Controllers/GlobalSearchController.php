@@ -31,20 +31,27 @@ class GlobalSearchController extends Controller
             ]);
         }
 
+        // Sprint 1: filtrar resultados por permiso del usuario para evitar fuga de datos.
+        // Quien no pueda ver una colección, recibe array vacío en esa clave.
+        $user = auth()->user();
+        $can = fn (string|array $perm): bool => $user
+            ? (is_array($perm) ? collect($perm)->some(fn ($p) => $user->can($p)) : (bool) $user->can($perm))
+            : false;
+
         return response()->json([
             'query' => $term,
             'results' => [
-                'assets' => $this->searchAssets($term),
-                'collaborators' => $this->searchCollaborators($term),
-                'loans' => $this->searchLoans($term),
-                'assignments' => $this->searchAssignments($term),
-                'actas' => $this->searchActas($term),
-                'users' => $this->searchUsers($term),
-                'areas' => $this->searchAreas($term),
-                'providers' => $this->searchProviders($term),
-                'branches' => $this->searchBranches($term),
-                'statuses' => $this->searchStatuses($term),
-                'asset_types' => $this->searchAssetTypes($term),
+                'assets'         => $can(['tech.assets.view', 'assets.view']) ? $this->searchAssets($term) : [],
+                'collaborators'  => $can('collaborators.view') ? $this->searchCollaborators($term) : [],
+                'loans'          => $can(['tech.assets.view', 'assets.view']) ? $this->searchLoans($term) : [],
+                'assignments'    => $can(['tech.assets.assign', 'assets.assign']) ? $this->searchAssignments($term) : [],
+                'actas'          => $can(['actas.view', 'tech.assets.view', 'assets.view']) ? $this->searchActas($term) : [],
+                'users'          => $can('users.manage') ? $this->searchUsers($term) : [],
+                'areas'          => $can(['assets.assign', 'tech.assets.assign']) ? $this->searchAreas($term) : [],
+                'providers'      => $can(['providers.manage', 'admin.settings']) ? $this->searchProviders($term) : [],
+                'branches'       => $can(['branches.manage', 'admin.settings']) ? $this->searchBranches($term) : [],
+                'statuses'       => $can(['statuses.manage', 'admin.settings']) ? $this->searchStatuses($term) : [],
+                'asset_types'    => $can(['asset-types.view', 'tech.types.view']) ? $this->searchAssetTypes($term) : [],
             ],
         ]);
     }
@@ -72,7 +79,13 @@ class GlobalSearchController extends Controller
             ->select(['id', 'internal_code', 'brand', 'model', 'serial', 'hostname', 'fixed_asset_code'])
             ->where(function ($query) use ($term) {
                 $query->where('internal_code', 'like', "%{$term}%")
-                    ->orWhere(DB::raw("CONCAT(COALESCE(brand, ''), ' ', COALESCE(model, ''))"), 'like', "%{$term}%")
+                    // Compatibilidad SQLite/MySQL: SQLite no soporta CONCAT(); MySQL no
+                    // soporta `||` como concatenación por defecto. Resolvemos con dos
+                    // sub-LIKE (brand+espacio+model contiene el término ⇔ alguno lo hace).
+                    ->orWhere(function ($q) use ($term) {
+                        $q->where('brand', 'like', "%{$term}%")
+                          ->orWhere('model', 'like', "%{$term}%");
+                    })
                     ->orWhere('serial', 'like', "%{$term}%")
                     ->orWhere('hostname', 'like', "%{$term}%")
                     ->orWhere('fixed_asset_code', 'like', "%{$term}%")

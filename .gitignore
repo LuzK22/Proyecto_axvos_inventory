@@ -3,6 +3,7 @@
 .env
 .env.backup
 .env.production
+.env.*.local
 .phpactor.json
 .phpunit.result.cache
 /.fleet
@@ -23,3 +24,11 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 .claude/
+
+# ── Sprint 1 hardening: archivos sensibles que NUNCA deben versionarse ──
+*.sqlite
+storage/app/backups/
+database/migrations/*.backup
+database/migrations/*.bakup
+sqlite_probe.php
+AUDIT_REPORT.md

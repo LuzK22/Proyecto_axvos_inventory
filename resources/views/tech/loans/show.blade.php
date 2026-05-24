@@ -1,22 +1,25 @@
 @extends('adminlte::page')
 @section('title', 'Préstamo #' . $loan->id)
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <h1 class="m-0">
-        <i class="fas fa-handshake text-primary mr-2"></i>
-        Préstamo #{{ $loan->id }}
-        @php $sc = match($loan->status){'activo'=>'success','vencido'=>'danger',default=>'secondary'}; @endphp
-        <span class="badge badge-{{ $sc }} ml-1" style="font-size:.6rem;">{{ ucfirst($loan->status) }}</span>
-    </h1>
-    <div>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('tech.loans.index') }}">Préstamos TI</a></li>
+        <li class="active">Préstamo #{{ $loan->id }}</li>
+    </ul>
+    <div class="d-flex" style="gap:6px;">
         @if($loan->status !== 'devuelto')
-            <a href="{{ route('tech.loans.return', $loan) }}" class="btn btn-sm btn-warning mr-1">
-                <i class="fas fa-undo mr-1"></i> Registrar Devolución
-            </a>
+        <a href="{{ route('tech.loans.return', $loan) }}" class="btn-corp btn-corp-sm" style="background:#d97706;color:#fff;">
+            <i class="fas fa-undo"></i> Registrar Devolución
+        </a>
         @endif
-        <a href="{{ route('tech.loans.index') }}" class="btn btn-sm btn-secondary">
-            <i class="fas fa-arrow-left mr-1"></i> Volver
+        <a href="{{ route('tech.loans.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+            <i class="fas fa-arrow-left"></i> Volver
         </a>
     </div>
 </div>

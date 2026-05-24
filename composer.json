@@ -11,7 +11,8 @@
         "jeroennoten/laravel-adminlte": "^3.15",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10.1",
-        "phpoffice/phpspreadsheet": "^5.5",
+        "league/commonmark": "^2.8.2",
+        "phpoffice/phpspreadsheet": "^5.6.1",
         "pragmarx/google2fa-laravel": "^3.0",
         "setasign/fpdf": "^1.8",
         "setasign/fpdi": "^2.6",
@@ -26,6 +27,7 @@
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",
+        "larastan/larastan": "^3.0",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
         "phpunit/phpunit": "^11.5.3"

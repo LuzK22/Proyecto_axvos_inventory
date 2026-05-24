@@ -1,14 +1,20 @@
 @extends('adminlte::page')
 @section('title', 'Registrar Devolución — Préstamo #' . $loan->id)
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <h1 class="m-0 text-dark">
-        <i class="fas fa-undo mr-2 text-warning"></i>Registrar Devolución
-        <small class="text-muted" style="font-size:.7em;">Préstamo #{{ $loan->id }}</small>
-    </h1>
-    <a href="{{ route('tech.loans.show', $loan) }}" class="btn btn-sm btn-secondary">
-        <i class="fas fa-arrow-left mr-1"></i> Volver
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('tech.loans.index') }}">Préstamos TI</a></li>
+        <li><a href="{{ route('tech.loans.show', $loan) }}">Préstamo #{{ $loan->id }}</a></li>
+        <li class="active">Devolución</li>
+    </ul>
+    <a href="{{ route('tech.loans.show', $loan) }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
     </a>
 </div>
 @stop

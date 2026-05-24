@@ -34,6 +34,8 @@ class AssetController extends Controller
             'provider_name'    => 'nullable|string|max:200',
             'provider_id'      => 'nullable|exists:providers,id',
             'branch_id'        => 'required|exists:branches,id',
+            'warranty_expires_at' => 'nullable|date|after_or_equal:today',
+            'next_maintenance_at' => 'nullable|date|after_or_equal:today',
             'observations'     => 'nullable|string|max:2000',
         ];
     }
@@ -76,7 +78,7 @@ class AssetController extends Controller
             $query->whereHas('type', fn($t) => $t->where('subcategory', $subcategory));
         }
 
-        $assets   = $query->orderBy('id', 'desc')->get();
+        $assets   = $query->orderBy('id', 'desc')->paginate(25);
         $branches = Branch::where('active', true)->orderBy('name')->get();
         $statuses = Status::orderBy('name')->get();
         $subcategories = AssetType::where('category', 'TI')
@@ -94,6 +96,9 @@ class AssetController extends Controller
      ========================================================= */
     public function show(Asset $asset)
     {
+        // Sprint 1 — anti IDOR: el endpoint de TI no debe servir activos OTRO.
+        abort_unless($asset->type?->category === 'TI', 404);
+
         $asset->load(['type', 'branch', 'status', 'events.user', 'events.collaborator']);
 
         // Asignación activa con datos del colaborador
@@ -112,9 +117,13 @@ class AssetController extends Controller
 
         $branches = Branch::where('active', true)->orderBy('name')->get();
 
+        $assignedLicenses = \App\Models\SoftwareLicenseSeat::where('asset_id', $asset->id)
+            ->with(['softwareLicense'])
+            ->get();
+
         return view('tech.assets.show', compact(
             'asset', 'currentAssignment', 'assignmentHistory',
-            'pendingDeletion', 'branches'
+            'pendingDeletion', 'branches', 'assignedLicenses'
         ));
     }
 
@@ -173,6 +182,8 @@ class AssetController extends Controller
             'provider_name'    => $provider?->name ?? $request->provider_name,
             'status_id'        => $availableStatus->id,
             'branch_id'        => $request->branch_id,
+            'warranty_expires_at' => $request->warranty_expires_at,
+            'next_maintenance_at' => $request->next_maintenance_at,
             'observations'     => $request->observations,
             'created_by'       => auth()->id(),
         ]);
@@ -191,6 +202,9 @@ class AssetController extends Controller
      ========================================================= */
     public function edit(Asset $asset)
     {
+        // Sprint 1 — anti IDOR.
+        abort_unless($asset->type?->category === 'TI', 404);
+
         $types    = AssetType::where('category', 'TI')->where('active', true)->orderBy('name')->get();
         $branches = Branch::where('active', true)->orderBy('name')->get();
         $providers = $this->activeProviders();
@@ -203,6 +217,9 @@ class AssetController extends Controller
      ========================================================= */
     public function update(Request $request, Asset $asset)
     {
+        // Sprint 1 — anti IDOR.
+        abort_unless($asset->type?->category === 'TI', 404);
+
         // Pasamos el ID para que la validación de unique ignore el propio registro
         $request->validate($this->validationRules($asset->id));
         $provider = $request->filled('provider_id') ? Provider::find($request->provider_id) : null;
@@ -222,6 +239,8 @@ class AssetController extends Controller
             'provider_id'      => $provider?->id,
             'provider_name'    => $provider?->name ?? $request->provider_name,
             'branch_id'        => $request->branch_id,
+            'warranty_expires_at' => $request->warranty_expires_at,
+            'next_maintenance_at' => $request->next_maintenance_at,
             'observations'     => $request->observations,
             'updated_by'       => auth()->id(),
         ]);
@@ -357,7 +376,7 @@ class AssetController extends Controller
             $query->whereHas('type', fn($t) => $t->where('subcategory', $subcategory));
         }
 
-        $assets       = $query->orderBy('id', 'desc')->get();
+        $assets       = $query->orderBy('id', 'desc')->paginate(25);
         $branches     = Branch::where('active', true)->orderBy('name')->get();
         $statuses     = Status::orderBy('name')->get();
         // Subcategorías únicas disponibles para el filtro
@@ -429,6 +448,8 @@ class AssetController extends Controller
             'provider_name'    => $provider?->name ?? $request->provider_name,
             'status_id'        => $availableStatus->id,
             'branch_id'        => $request->branch_id,
+            'warranty_expires_at' => $request->warranty_expires_at,
+            'next_maintenance_at' => $request->next_maintenance_at,
             'observations'     => $request->observations,
             'created_by'       => auth()->id(),
         ]);
@@ -519,6 +540,8 @@ class AssetController extends Controller
             'provider_id'      => $provider?->id,
             'provider_name'    => $provider?->name ?? $request->provider_name,
             'branch_id'        => $request->branch_id,
+            'warranty_expires_at' => $request->warranty_expires_at,
+            'next_maintenance_at' => $request->next_maintenance_at,
             'observations'     => $request->observations,
             'updated_by'       => auth()->id(),
         ]);

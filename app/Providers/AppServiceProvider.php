@@ -4,15 +4,23 @@ namespace App\Providers;
 
 use App\Events\AccountLocked;
 use App\Events\ActaStatusChanged;
+use App\Events\AssetDisposed;
+use App\Events\AssetReturned;
 use App\Events\AssignmentCreated;
+use App\Events\LoanCreated;
+use App\Events\LoanReturned;
 use App\Listeners\LogAuthEvent;
 use App\Listeners\SendAccountLockedNotification;
 use App\Listeners\SendActaStatusNotification;
+use App\Listeners\SendAssetDisposedNotification;
 use App\Listeners\SendAssignmentNotification;
+use App\Listeners\SendLoanCreatedNotification;
 use App\Models\Asset;
 use App\Models\DeletionRequest;
+use App\Models\User;
 use App\Policies\AssetPolicy;
 use App\Policies\DeletionRequestPolicy;
+use App\Policies\UserPolicy;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -35,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
         // ── Policies de autorización ───────────────────────────────────
         Gate::policy(Asset::class, AssetPolicy::class);
         Gate::policy(DeletionRequest::class, DeletionRequestPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
 
         // ── Rate limiters nombrados ────────────────────────────────────
         // Phase 3. Se aplican via middleware 'throttle:<nombre>' en routes/web.php.
@@ -86,6 +95,11 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(AccountLocked::class,    SendAccountLockedNotification::class);
         Event::listen(AssignmentCreated::class, SendAssignmentNotification::class);
         Event::listen(ActaStatusChanged::class, SendActaStatusNotification::class);
+        Event::listen(LoanCreated::class,       SendLoanCreatedNotification::class);
+        Event::listen(AssetDisposed::class,     SendAssetDisposedNotification::class);
+        // AssetReturned and LoanReturned are registered hooks for future listeners
+        Event::listen(AssetReturned::class, fn() => null);
+        Event::listen(LoanReturned::class,  fn() => null);
 
         // ── Logo dinámico desde Configuración ─────────────────────────
         // Si la empresa subió su logo en Administración → Configuración,

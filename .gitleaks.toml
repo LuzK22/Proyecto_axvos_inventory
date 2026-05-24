@@ -1,0 +1,16 @@
+# Gitleaks configuration for AXVOS Inventory
+# Extiende reglas por defecto y agrega allowlist para directorios de terceros / generados.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Directorios de terceros, generados y migraciones (no contienen secretos reales)"
+paths = [
+    '''vendor/''',
+    '''node_modules/''',
+    '''public/vendor/''',
+    '''storage/framework/''',
+    '''storage/logs/''',
+    '''database/migrations/''',
+]

@@ -99,16 +99,41 @@
 <body>
 <div class="page">
 
+    @php
+        $companyName = \App\Models\Setting::get('company_name', 'AXVOS Inventory');
+        $companyLogo = \App\Models\Setting::get('company_logo');
+    @endphp
+
     {{-- ── Encabezado ── --}}
     <div class="header">
         <div class="header-inner">
+            @if($companyLogo)
+            <div class="header-logo">
+                <img src="{{ public_path('storage/' . ltrim($companyLogo, '/')) }}"
+                     style="max-height:48px;max-width:80px;object-fit:contain;" alt="Logo">
+            </div>
+            @endif
             <div class="header-title">
                 <h1>Acta de {{ ucfirst($acta->acta_type) }}</h1>
-                <p>Inventario de Activos &mdash; Sistema de Gestión</p>
+                <p>{{ $companyName }} &mdash; Sistema de Inventario</p>
             </div>
             <div class="header-meta">
                 <div class="acta-num">{{ $acta->acta_number }}</div>
                 <div class="acta-date">{{ $acta->created_at->format('d/m/Y') }}</div>
+                @php
+                    $statusColors = [
+                        'borrador'             => ['bg'=>'#e2e8f0','text'=>'#475569'],
+                        'enviada'              => ['bg'=>'#dbeafe','text'=>'#1d4ed8'],
+                        'firmada_colaborador'  => ['bg'=>'#fef9c3','text'=>'#92400e'],
+                        'firmada_responsable'  => ['bg'=>'#fef9c3','text'=>'#92400e'],
+                        'completada'           => ['bg'=>'#dcfce7','text'=>'#166534'],
+                        'anulada'              => ['bg'=>'#fee2e2','text'=>'#991b1b'],
+                    ];
+                    $sc = $statusColors[$acta->status] ?? ['bg'=>'#e2e8f0','text'=>'#475569'];
+                @endphp
+                <span class="badge-status" style="background:{{ $sc['bg'] }};color:{{ $sc['text'] }};">
+                    {{ $acta->status_label }}
+                </span>
             </div>
         </div>
     </div>
@@ -233,13 +258,57 @@
         </table>
     </div>
 
+    {{-- ── Verificación de condición ── --}}
+    <div class="section">
+        <div class="section-title">Verificación de condición</div>
+        <table style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+            <tr>
+                <td style="width:50%;vertical-align:top;padding-right:10px;">
+                    <table style="width:100%;border-collapse:collapse;">
+                        @foreach(['Activo(s) en buen estado','Sin daños físicos visibles','Accesorios incluidos y completos'] as $item)
+                        <tr>
+                            <td style="padding:3px 0;vertical-align:middle;font-size:9pt;color:#334155;">
+                                &#9633; &nbsp;{{ $item }}
+                            </td>
+                        </tr>
+                        @endforeach
+                    </table>
+                </td>
+                <td style="width:50%;vertical-align:top;padding-left:10px;">
+                    <table style="width:100%;border-collapse:collapse;">
+                        @foreach(['Funciona correctamente','Cables y cargadores incluidos','Documentación entregada'] as $item)
+                        <tr>
+                            <td style="padding:3px 0;vertical-align:middle;font-size:9pt;color:#334155;">
+                                &#9633; &nbsp;{{ $item }}
+                            </td>
+                        </tr>
+                        @endforeach
+                    </table>
+                </td>
+            </tr>
+        </table>
+        <div style="margin-top:8px;border:1px solid #e2e8f0;border-radius:4px;padding:6px 10px;background:#fffbeb;">
+            <span style="font-size:8pt;color:#92400e;font-weight:600;">Observaciones del receptor:</span>
+            <div style="margin-top:4px;min-height:18px;border-bottom:1px dashed #d1d5db;">&nbsp;</div>
+        </div>
+    </div>
+
     {{-- ── Declaración ── --}}
     <div class="section" style="background:#f8fafc;border-left:3px solid #1e3a8a;padding:10px 14px;border-radius:0 4px 4px 0;">
-        <p style="font-size:8.5pt;color:#374151;line-height:1.6;">
-            El receptor declara haber recibido en perfectas condiciones los activos relacionados anteriormente,
-            comprometiéndose a hacer uso responsable de los mismos, a reportar cualquier daño, pérdida o robo,
-            y a devolverlos en las mismas condiciones al término del período de asignación.
-        </p>
+        <table style="width:100%;border-collapse:collapse;">
+            <tr>
+                <td style="vertical-align:top;padding-right:8px;font-size:9pt;line-height:1.5;color:#334155;">
+                    &#9633;
+                </td>
+                <td>
+                    <p style="font-size:8.5pt;color:#374151;line-height:1.6;margin:0;">
+                        El receptor declara haber recibido en perfectas condiciones los activos relacionados anteriormente,
+                        comprometiéndose a hacer uso responsable de los mismos, a reportar cualquier daño, pérdida o robo,
+                        y a devolverlos en las mismas condiciones al término del período de asignación.
+                    </p>
+                </td>
+            </tr>
+        </table>
     </div>
 
     {{-- ── Firmas ── --}}

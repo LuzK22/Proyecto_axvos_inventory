@@ -1,16 +1,19 @@
 @extends('adminlte::page')
 @section('title', 'Nueva Solicitud de Baja')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <div>
-        <h1 class="m-0 text-dark">
-            <i class="fas fa-file-medical-alt mr-2 text-danger"></i> Nueva Solicitud de Baja — TI
-        </h1>
-        <small class="text-muted">Selecciona el activo y completa la justificación. Quedará pendiente de aprobación.</small>
-    </div>
-    <a href="{{ route('tech.disposals.index') }}" class="btn btn-secondary btn-sm">
-        <i class="fas fa-arrow-left mr-1"></i> Volver
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('tech.disposals.index') }}">Bajas TI</a></li>
+        <li class="active">Nueva Solicitud</li>
+    </ul>
+    <a href="{{ route('tech.disposals.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
     </a>
 </div>
 @stop
@@ -124,9 +127,9 @@
 
         <div class="card shadow-sm">
             <div class="card-body">
-                <button type="button" id="btnSubmit" class="btn btn-danger btn-block" disabled
-                        onclick="submitRequest()">
-                    <i class="fas fa-paper-plane mr-1"></i> Enviar Solicitud de Baja
+                <button type="button" id="btnSubmit" class="btn-corp btn-corp-danger" disabled
+                        onclick="submitRequest()" style="width:100%;justify-content:center;">
+                    <i class="fas fa-paper-plane"></i> Enviar Solicitud de Baja
                 </button>
                 <p class="text-muted small mt-2 mb-0">
                     <i class="fas fa-info-circle mr-1"></i>
@@ -207,5 +210,17 @@ function submitRequest() {
 
     form.submit();
 }
+
+window.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const assetId = urlParams.get('asset_id');
+    if (assetId) {
+        const row = document.querySelector(`.asset-row[data-id="${assetId}"]`);
+        if (row) {
+            selectAsset(row);
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+});
 </script>
 @stop

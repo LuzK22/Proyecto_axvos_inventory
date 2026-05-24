@@ -1,16 +1,43 @@
 @extends('adminlte::page')
 @section('title', 'Nueva Asignacion - Otros Activos')
 
+@section('css')
+@include('partials._corp-styles')
+<style>
+    .avatar-mini {
+        width: 44px;
+        height: 44px;
+        background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+        color: #ffffff;
+        font-size: 0.95rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        box-shadow: 0 2px 4px rgba(124, 58, 237, 0.15);
+    }
+    .profile-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        padding: 1rem;
+    }
+    .badge-soft-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 0.25rem 0.5rem; font-weight: 600; font-size: 0.75rem; border-radius: 0.375rem; }
+    .badge-soft-info { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 0.25rem 0.5rem; font-weight: 600; font-size: 0.75rem; border-radius: 0.375rem; }
+    .badge-soft-warning { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; padding: 0.25rem 0.5rem; font-weight: 600; font-size: 0.75rem; border-radius: 0.375rem; }
+</style>
+@stop
+
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <div>
-        <h1 class="m-0 text-dark">
-            <i class="fas fa-plus-circle mr-2" style="color:#7c3aed;"></i>Nueva Asignacion - Otros Activos
-        </h1>
-        <small class="text-muted">Asigna mobiliario, enseres u otros activos a un colaborador, jefe, area o pool</small>
-    </div>
-    <a href="{{ route('assets.assignments.index') }}" class="btn btn-secondary btn-sm">
-        <i class="fas fa-arrow-left mr-1"></i> Volver
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('assets.assignments.index') }}">Asignaciones OTRO</a></li>
+        <li class="active">Nueva Asignación</li>
+    </ul>
+    <a href="{{ route('assets.assignments.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
     </a>
 </div>
 @stop
@@ -76,13 +103,42 @@
                     <select name="collaborator_id" class="form-control form-control-sm" id="collaboratorSelect">
                         <option value="">- Seleccionar -</option>
                         @foreach($collaborators as $c)
-                            <option value="{{ $c->id }}" {{ (string) old('collaborator_id', $selectedCollaboratorId ?? '') === (string) $c->id ? 'selected' : '' }}>
+                            <option value="{{ $c->id }}" 
+                                data-name="{{ $c->full_name }}"
+                                data-doc="{{ $c->document }}"
+                                data-position="{{ $c->position }}"
+                                data-area="{{ $c->area }}"
+                                data-branch="{{ $c->branch?->name }}"
+                                data-modality="{{ $c->modalidad_trabajo }}"
+                                {{ (string) old('collaborator_id', $selectedCollaboratorId ?? request('collaborator_id')) === (string) $c->id ? 'selected' : '' }}>
                                 {{ $c->full_name }}
                                 @if($c->position) - {{ $c->position }}@endif
                                 @if($c->branch) ({{ $c->branch->name }})@endif
                             </option>
                         @endforeach
                     </select>
+
+                    {{-- PANEL DINAMICO DE PERFIL --}}
+                    <div id="collaboratorInfo" class="d-none mt-3">
+                        <div class="profile-card mb-0">
+                            <div class="d-flex align-items-center gap-3 mb-3" style="gap: 1rem;">
+                                <div class="avatar-mini" id="infoAvatar">--</div>
+                                <div>
+                                    <span class="font-weight-bold text-dark" id="infoName" style="font-size:0.95rem;">-</span><br>
+                                    <span class="small text-muted"><i class="far fa-id-card mr-1"></i>CC: <span id="infoDoc">-</span></span>
+                                </div>
+                            </div>
+                            
+                            <div class="small">
+                                <p class="mb-1 text-muted"><strong><i class="fas fa-briefcase mr-1 text-primary" style="width:16px;"></i> Cargo:</strong> <span id="infoPosition" class="text-dark font-weight-bold">-</span></p>
+                                <p class="mb-1 text-muted"><strong><i class="fas fa-sitemap mr-1 text-primary" style="width:16px;"></i> Área:</strong> <span id="infoArea" class="text-dark">-</span></p>
+                                <p class="mb-1 text-muted"><strong><i class="fas fa-map-marker-alt mr-1 text-primary" style="width:16px;"></i> Sede:</strong> <span id="infoBranch" class="text-dark">-</span></p>
+                                <p class="mb-0 text-muted"><strong><i class="fas fa-laptop-house mr-1 text-primary" style="width:16px;"></i> Modalidad:</strong>
+                                    <span id="infoModality" class="badge">-</span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="panelArea" style="display:none;">
@@ -224,8 +280,8 @@
             </div>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">
-            <i class="fas fa-check mr-1"></i> Crear Asignacion
+        <button type="submit" class="btn-corp btn-corp-primary" style="width:100%;justify-content:center;">
+            <i class="fas fa-check"></i> Crear Asignación
         </button>
 
         <div class="card mt-3 shadow-sm border-left-warning">
@@ -340,5 +396,63 @@ function applyAssetFilters() {
 
 setDestination(document.getElementById('destinationType').value || 'collaborator');
 applyAssetFilters();
+
+// Profile dynamic panel logic
+(function() {
+    const collaboratorSelect = document.getElementById('collaboratorSelect');
+    const collaboratorInfo = document.getElementById('collaboratorInfo');
+    
+    collaboratorSelect.addEventListener('change', function () {
+        const opt = this.selectedOptions[0];
+        if (!opt || !opt.value) {
+            collaboratorInfo.classList.add('d-none');
+            return;
+        }
+
+        collaboratorInfo.classList.remove('d-none');
+        
+        const full_name = opt.dataset.name || '-';
+        document.getElementById('infoName').textContent = full_name;
+        document.getElementById('infoDoc').textContent = opt.dataset.doc || '-';
+        document.getElementById('infoPosition').textContent = opt.dataset.position || '-';
+        document.getElementById('infoArea').textContent = opt.dataset.area || '-';
+        document.getElementById('infoBranch').textContent = opt.dataset.branch || '-';
+
+        const words = full_name.trim().split(' ');
+        let initials = '';
+        if (words.length >= 2) {
+            initials = words[0].charAt(0) + words[1].charAt(0);
+        } else {
+            initials = words[0].substring(0, 2);
+        }
+        document.getElementById('infoAvatar').textContent = initials.toUpperCase();
+
+        const mod = opt.dataset.modality || 'presencial';
+        const modEl = document.getElementById('infoModality');
+        const labels = { remoto: 'Remoto', hibrido: 'Hibrido', presencial: 'Presencial' };
+        const classes = { remoto: 'badge-soft-info', hibrido: 'badge-soft-warning', presencial: 'badge-soft-success' };
+        modEl.textContent = labels[mod] || mod;
+        modEl.className = 'badge ' + (classes[mod] || 'badge-secondary');
+    });
+
+    if (collaboratorSelect.value) {
+        collaboratorSelect.dispatchEvent(new Event('change'));
+    }
+
+    // Auto-select asset from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const assetId = urlParams.get('asset_id');
+    if (assetId) {
+        const checkbox = document.querySelector(`.asset-check[value="${assetId}"]`);
+        if (checkbox) {
+            checkbox.checked = true;
+            checkbox.dispatchEvent(new Event('change'));
+            const row = checkbox.closest('tr');
+            if (row) {
+                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+    }
+})();
 </script>
 @stop

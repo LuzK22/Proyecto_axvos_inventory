@@ -55,6 +55,7 @@ class RolesSeeder extends Seeder
             'tech.history.view', 'tech.reports.view',
             'users.manage', 'branches.manage', 'categories.manage',
             'statuses.manage', 'providers.manage', 'admin.settings',
+            'actas.view', 'actas.manage',
         ]);
 
         // ── Gestor_Activos ─────────────────────────────────────────────────────
@@ -67,6 +68,7 @@ class RolesSeeder extends Seeder
             'assets.reports.view', 'assets.history.view',
             'users.manage', 'branches.manage', 'categories.manage',
             'statuses.manage', 'providers.manage', 'admin.settings',
+            'actas.view', 'actas.manage',
         ]);
 
         // ── Gestor_General ─────────────────────────────────────────────────────
@@ -84,6 +86,7 @@ class RolesSeeder extends Seeder
             'assets.reports.view', 'assets.history.view',
             'users.manage', 'branches.manage', 'categories.manage',
             'statuses.manage', 'providers.manage', 'admin.settings',
+            'actas.view', 'actas.manage',
         ]);
 
         // ── Aprobador ──────────────────────────────────────────────────────────
@@ -101,6 +104,7 @@ class RolesSeeder extends Seeder
             'audit.discrepancy.resolve',
             'audit.adjustment.approve',
             'reports.view',
+            'actas.view',
         ]);
 
         // ── Auditor ────────────────────────────────────────────────────────────
@@ -112,6 +116,7 @@ class RolesSeeder extends Seeder
             'assets.view', 'assets.history.view', 'assets.reports.view',
             'audit.view', 'audit.export',
             'reports.view', 'reports.global',
+            'actas.view',
         ]);
     }
 }

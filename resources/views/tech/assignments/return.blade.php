@@ -2,15 +2,22 @@
 
 @section('title', 'Registrar Devolución')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-    <div class="d-flex justify-content-between align-items-center">
-        <h1 class="m-0">
-            <i class="fas fa-undo text-warning mr-2"></i> Registrar Devolución
-        </h1>
-        <a href="{{ route('tech.assignments.show', $assignment) }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left mr-1"></i> Volver
-        </a>
-    </div>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('tech.assignments.index') }}">Asignaciones TI</a></li>
+        <li><a href="{{ route('tech.assignments.show', $assignment) }}">Asignación #{{ $assignment->id }}</a></li>
+        <li class="active">Devolución</li>
+    </ul>
+    <a href="{{ route('tech.assignments.show', $assignment) }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
+    </a>
+</div>
 @stop
 
 @section('content')

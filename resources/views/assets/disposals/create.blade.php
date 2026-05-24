@@ -1,16 +1,20 @@
 @extends('adminlte::page')
 @section('title', 'Nueva Solicitud de Baja — Otros Activos')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <div>
-        <h1 class="m-0 text-dark">
-            <i class="fas fa-file-medical-alt mr-2 text-danger"></i> Nueva Solicitud de Baja — Otros Activos
-        </h1>
-        <small class="text-muted">Selecciona el activo y completa la justificación. Quedará pendiente de aprobación.</small>
-    </div>
-    <a href="{{ route('assets.disposals.index') }}" class="btn btn-secondary btn-sm">
-        <i class="fas fa-arrow-left mr-1"></i> Volver
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('assets.hub') }}">Otros Activos</a></li>
+        <li><a href="{{ route('assets.disposals.index') }}">Bajas OTRO</a></li>
+        <li class="active">Nueva Solicitud</li>
+    </ul>
+    <a href="{{ route('assets.disposals.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
     </a>
 </div>
 @stop
@@ -21,14 +25,14 @@
 <div class="row">
     <div class="col-lg-8">
 
-        <div class="card shadow-sm mb-3">
-            <div class="card-header py-2" style="border-left:4px solid #991b1b;">
-                <h6 class="mb-0 font-weight-bold">
-                    <i class="fas fa-boxes mr-1 text-danger"></i>
+        <div class="corp-card mb-3">
+            <div class="corp-card-header">
+                <span class="corp-card-title">
+                    <i class="fas fa-boxes" style="color:#991b1b;"></i>
                     Seleccionar Activo General (OTRO)
-                </h6>
+                </span>
             </div>
-            <div class="card-body">
+            <div style="padding:1rem;">
                 <input type="text" id="assetSearch" class="form-control form-control-sm mb-2"
                        placeholder="Buscar por código, tipo, nombre, serial...">
 
@@ -38,9 +42,9 @@
                     No hay Otros Activos disponibles para solicitar baja.
                 </div>
                 @else
-                <div style="max-height:380px;overflow-y:auto;border:1px solid #dee2e6;border-radius:4px;">
-                    <table class="table table-sm table-hover mb-0">
-                        <thead class="thead-light" style="position:sticky;top:0;font-size:.72rem;text-transform:uppercase;">
+                <div style="max-height:380px;overflow-y:auto;border:1px solid var(--corp-border);border-radius:var(--corp-radius);">
+                    <table class="corp-table" style="margin-bottom:0;">
+                        <thead>
                             <tr>
                                 <th style="width:36px;"></th>
                                 <th>Código</th>
@@ -62,8 +66,8 @@
                                            class="asset-radio" style="pointer-events:none;">
                                 </td>
                                 <td><code style="font-size:.78rem;">{{ $asset->internal_code }}</code></td>
-                                <td><small>{{ $asset->type?->name ?? '—' }}</small></td>
-                                <td><small>{{ $asset->brand }} {{ $asset->model }}</small></td>
+                                <td style="font-size:.82rem;">{{ $asset->type?->name ?? '—' }}</td>
+                                <td style="font-size:.82rem;">{{ $asset->brand }} {{ $asset->model }}</td>
                                 <td>
                                     @if($asset->status)
                                     <span class="badge badge-pill" style="background:{{ $asset->status->color ?? '#6c757d' }};color:#fff;font-size:.65rem;">
@@ -71,7 +75,7 @@
                                     </span>
                                     @endif
                                 </td>
-                                <td><small>{{ $asset->branch?->name ?? '—' }}</small></td>
+                                <td style="font-size:.82rem;">{{ $asset->branch?->name ?? '—' }}</td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -81,19 +85,20 @@
             </div>
         </div>
 
-        <div class="card shadow-sm" id="formCard">
-            <div class="card-header py-2" style="border-left:4px solid #374151;">
-                <h6 class="mb-0 font-weight-bold">
-                    <i class="fas fa-edit mr-1"></i> Justificación de Baja
-                    <span id="selectedAssetBadge" class="badge badge-danger ml-2" style="display:none;"></span>
-                </h6>
+        <div class="corp-card" id="formCard">
+            <div class="corp-card-header">
+                <span class="corp-card-title">
+                    <i class="fas fa-edit"></i>
+                    Justificación de Baja
+                </span>
+                <span id="selectedAssetBadge" class="bs bs-danger" style="display:none;"></span>
             </div>
-            <div class="card-body">
+            <div style="padding:1rem;">
                 <form id="requestForm" method="POST" action="">
                     @csrf
                     <div class="form-group">
-                        <label class="font-weight-bold">Motivo de Baja <span class="text-danger">*</span></label>
-                        <select name="reason" class="form-control" required>
+                        <label class="text-muted small mb-1">Motivo de Baja <span class="text-danger">*</span></label>
+                        <select name="reason" class="form-control form-control-sm" required>
                             <option value="">Seleccionar motivo...</option>
                             <option value="danado">Dañado / Irreparable</option>
                             <option value="obsoleto">Obsoleto / Depreciado</option>
@@ -104,8 +109,8 @@
                         </select>
                     </div>
                     <div class="form-group mb-0">
-                        <label class="font-weight-bold">Descripción / Justificación <span class="text-danger">*</span></label>
-                        <textarea name="notes" class="form-control" rows="4" required
+                        <label class="text-muted small mb-1">Descripción / Justificación <span class="text-danger">*</span></label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="4" required
                                   placeholder="Describe el estado del activo y por qué se solicita la baja..."></textarea>
                         <small class="text-muted">Esta información llegará al aprobador.</small>
                     </div>
@@ -116,22 +121,22 @@
     </div>
 
     <div class="col-lg-4">
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <button type="button" id="btnSubmit" class="btn btn-danger btn-block" disabled
-                        onclick="submitRequest()">
-                    <i class="fas fa-paper-plane mr-1"></i> Enviar Solicitud de Baja
+        <div class="corp-card mb-3">
+            <div style="padding:1rem;display:flex;flex-direction:column;gap:.75rem;">
+                <button type="button" id="btnSubmit" class="btn-corp btn-corp-danger" disabled
+                        onclick="submitRequest()" style="width:100%;justify-content:center;">
+                    <i class="fas fa-paper-plane"></i> Enviar Solicitud de Baja
                 </button>
-                <p class="text-muted small mt-2 mb-0">
+                <p class="text-muted small mb-0">
                     <i class="fas fa-info-circle mr-1"></i>
                     La solicitud quedará <strong>pendiente de aprobación</strong>.
                 </p>
             </div>
         </div>
 
-        <div class="card shadow-sm mt-3 border-left-warning">
-            <div class="card-body py-2 px-3">
-                <p class="mb-1 font-weight-bold small text-uppercase text-muted">Activo seleccionado</p>
+        <div class="corp-card" style="border-left:4px solid #f59e0b;">
+            <div style="padding:.75rem 1rem;">
+                <p class="mb-1 text-muted" style="font-size:.72rem;text-transform:uppercase;font-weight:600;letter-spacing:.05em;">Activo seleccionado</p>
                 <div id="assetSummary" class="text-muted small">
                     <i class="fas fa-mouse-pointer mr-1"></i> Haz clic en un activo
                 </div>
@@ -178,5 +183,17 @@ function submitRequest() {
     if (notes.trim().length < 20) { alert('La descripción debe tener al menos 20 caracteres.'); return; }
     form.submit();
 }
+
+window.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const assetId = urlParams.get('asset_id');
+    if (assetId) {
+        const row = document.querySelector(`.asset-row[data-id="${assetId}"]`);
+        if (row) {
+            selectAsset(row);
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+});
 </script>
 @stop

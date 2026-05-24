@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AssetReturned;
 use App\Http\Requests\StoreOtroAssignmentRequest;
 use App\Models\Acta;
 use App\Models\ActaSignature;
@@ -276,6 +277,8 @@ class OtroAssetAssignmentController extends Controller
                 ->route('actas.show', $acta)
                 ->with('success', 'Devolucion registrada. Se genero el Acta de Devolucion para los activos seleccionados.');
         }
+
+        event(new AssetReturned($assignment, auth()->id()));
 
         return redirect()
             ->route('assets.assignments.show', $assignment)

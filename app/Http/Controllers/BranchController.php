@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreBranchRequest;
 use App\Models\Branch;
 use Illuminate\Http\Request;
 
@@ -18,14 +19,9 @@ class BranchController extends Controller
         return view('branches.create');
     }
 
-    public function store(Request $request)
+    public function store(StoreBranchRequest $request)
     {
-        $request->validate([
-            'name' => 'required|string',
-            'city' => 'required|string',
-        ]);
-
-        Branch::create($request->all());
+        Branch::create($request->validated());
 
         return redirect()->route('branches.index')
             ->with('success', 'Sucursal creada');

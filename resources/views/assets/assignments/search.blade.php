@@ -2,19 +2,21 @@
 
 @section('title', 'Buscar destinatario')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-    <div class="d-flex justify-content-between align-items-center">
-        <div>
-            <h1 class="m-0">
-                <i class="fas fa-search mr-2" style="color:#7c3aed;"></i>
-                Buscar destinatario
-            </h1>
-            <small class="text-muted">Colaboradores, responsables y áreas con activos asignados</small>
-        </div>
-        <a href="{{ route('assets.assignments.hub') }}" class="btn btn-sm btn-outline-secondary">
-            <i class="fas fa-arrow-left mr-1"></i> Volver
-        </a>
-    </div>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('assets.assignments.hub') }}">Asignaciones OTRO</a></li>
+        <li class="active">Buscar Destinatario</li>
+    </ul>
+    <a href="{{ route('assets.assignments.hub') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
+    </a>
+</div>
 @stop
 
 @section('content')

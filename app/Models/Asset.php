@@ -12,14 +12,43 @@ use App\Models\Status;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 use App\Models\Scopes\BranchScope;
+use App\Models\Concerns\TracksUserChanges;
 
 class Asset extends Model
 {
-    use SoftDeletes, LogsActivity;
+    use SoftDeletes, LogsActivity, TracksUserChanges;
 
     protected static function booted(): void
     {
         static::addGlobalScope(new BranchScope());
+    }
+
+    /**
+     * Scope explicito de filtro por sucursal para listados.
+     *
+     * Regla (Sprint 2, item 1):
+     *   - Admin / Gestor_General / Auditor: ven TODO (sin filtro).
+     *   - Resto de roles con branch_id: solo ven activos de su sucursal.
+     *   - Usuarios sin branch_id: no aplica filtro adicional (caso edge).
+     *
+     * Nota: actualmente BranchScope global ya hace esto, pero exponer scopeForUser
+     * permite usarlo explicitamente en queries que hagan withoutGlobalScopes().
+     */
+    public function scopeForUser($query, $user)
+    {
+        if (!$user) {
+            return $query;
+        }
+
+        if ($user->hasAnyRole(['Admin', 'Gestor_General', 'Auditor'])) {
+            return $query;
+        }
+
+        if (!$user->branch_id) {
+            return $query;
+        }
+
+        return $query->where($this->getTable() . '.branch_id', $user->branch_id);
     }
 
     public function getActivitylogOptions(): LogOptions
@@ -48,6 +77,8 @@ class Asset extends Model
         'provider_id',
         'status_id',
         'branch_id',
+        'next_maintenance_at',
+        'warranty_expires_at',
         'observations',
         'created_by',
         'updated_by',
@@ -57,6 +88,8 @@ class Asset extends Model
         'depreciation_method',     // linea_recta | saldo_decreciente | unidades_produccion | no_deprecia
         'depreciation_start_date', // Fecha inicio depreciación
         'account_code',            // Código PUC Colombia (ej. 1524050501)
+        'warranty_expires_at',
+        'next_maintenance_at',
     ];
 
     protected function casts(): array
@@ -66,6 +99,8 @@ class Asset extends Model
             'purchase_value'          => 'decimal:2',
             'residual_value'          => 'decimal:2',
             'depreciation_start_date' => 'date',
+            'warranty_expires_at'     => 'date',
+            'next_maintenance_at'     => 'date',
         ];
     }
 

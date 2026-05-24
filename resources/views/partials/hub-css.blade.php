@@ -527,216 +527,7 @@
     transform: translateY(-1px);
 }
 
-/* ══════════════════════════════════════════════════════════════════
-   PANEL PERSONALIZACIÓN (drawer lateral derecho)
-   ══════════════════════════════════════════════════════════════════ */
 
-/* Botón flotante "Personalizar" */
-.ax-customize-btn {
-    position: fixed;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 1040;
-    background: var(--ax-p);
-    color: #fff !important;
-    border: none;
-    border-radius: 10px 0 0 10px;
-    padding: 12px 10px;
-    cursor: pointer;
-    box-shadow: -3px 0 16px var(--ax-p-glow);
-    font-size: .7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transition: background var(--ax-t), box-shadow var(--ax-t);
-    text-decoration: none;
-}
-.ax-customize-btn:hover { background: var(--ax-p-dark); color: #fff !important; }
-.ax-customize-btn i { writing-mode: horizontal-tb; font-size: .85rem; }
-
-/* Overlay */
-.ax-drawer-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(13,27,42,.4);
-    z-index: 1045;
-    backdrop-filter: blur(2px);
-}
-.ax-drawer-overlay.open { display: block; }
-
-/* Drawer */
-.ax-drawer {
-    position: fixed;
-    right: -360px;
-    top: 0;
-    bottom: 0;
-    width: 320px;
-    background: var(--ax-surface);
-    border-left: 1px solid var(--ax-border);
-    z-index: 1050;
-    box-shadow: -8px 0 40px rgba(0,0,0,.15);
-    transition: right .25s cubic-bezier(.4,0,.2,1);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-.ax-drawer.open { right: 0; }
-
-.ax-drawer-header {
-    padding: 18px 20px 14px;
-    border-bottom: 1px solid var(--ax-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-}
-.ax-drawer-header h6 {
-    font-size: .88rem;
-    font-weight: 700;
-    color: var(--ax-text);
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.ax-drawer-header h6 i { color: var(--ax-p); }
-.ax-drawer-close {
-    background: none;
-    border: none;
-    color: var(--ax-text-3);
-    font-size: 1.1rem;
-    cursor: pointer;
-    padding: 4px;
-    border-radius: 6px;
-    transition: color var(--ax-t), background var(--ax-t);
-    line-height: 1;
-}
-.ax-drawer-close:hover { color: var(--ax-text); background: var(--ax-surface-2); }
-
-/* Tabs */
-.ax-drawer-tabs {
-    display: flex;
-    border-bottom: 1px solid var(--ax-border);
-    flex-shrink: 0;
-}
-.ax-drawer-tab {
-    flex: 1;
-    padding: 10px;
-    text-align: center;
-    font-size: .73rem;
-    font-weight: 600;
-    color: var(--ax-text-2);
-    border: none;
-    background: none;
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    transition: color var(--ax-t), border-color var(--ax-t);
-}
-.ax-drawer-tab.active { color: var(--ax-p); border-bottom-color: var(--ax-p); }
-
-.ax-drawer-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 18px 18px;
-}
-.ax-drawer-body::-webkit-scrollbar { width: 4px; }
-.ax-drawer-body::-webkit-scrollbar-thumb { background: var(--ax-border-2); border-radius: 4px; }
-
-/* Sección dentro del drawer */
-.ax-panel-section { margin-bottom: 20px; }
-.ax-panel-label {
-    font-size: .66rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .07em;
-    color: var(--ax-text-3);
-    margin-bottom: 10px;
-}
-
-/* Color swatches */
-.ax-color-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 6px;
-}
-.ax-swatch {
-    width: 30px; height: 30px;
-    border-radius: 50%;
-    border: 2.5px solid transparent;
-    cursor: pointer;
-    transition: transform var(--ax-t), border-color var(--ax-t);
-    box-shadow: 0 1px 4px rgba(0,0,0,.15);
-}
-.ax-swatch:hover { transform: scale(1.15); }
-.ax-swatch.active { border-color: var(--ax-text); transform: scale(1.1); }
-
-/* Modo claro/oscuro toggle */
-.ax-mode-btns { display: flex; gap: 6px; }
-.ax-mode-btn {
-    flex: 1;
-    padding: 8px;
-    border-radius: var(--ax-r-xs);
-    border: 1.5px solid var(--ax-border);
-    background: var(--ax-surface-2);
-    font-size: .73rem;
-    font-weight: 600;
-    color: var(--ax-text-2);
-    cursor: pointer;
-    transition: all var(--ax-t);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-}
-.ax-mode-btn.active {
-    background: var(--ax-p-bg);
-    border-color: var(--ax-p);
-    color: var(--ax-p);
-}
-
-/* Widget toggles */
-.ax-widget-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--ax-border);
-    font-size: .78rem;
-    color: var(--ax-text);
-}
-.ax-widget-toggle:last-child { border-bottom: none; }
-
-/* ── Switch toggle ── */
-.ax-switch { position: relative; width: 34px; height: 18px; }
-.ax-switch input { opacity: 0; width: 0; height: 0; }
-.ax-switch-slider {
-    position: absolute;
-    inset: 0;
-    background: var(--ax-border-2);
-    border-radius: 18px;
-    cursor: pointer;
-    transition: background var(--ax-t);
-}
-.ax-switch-slider::before {
-    content: '';
-    position: absolute;
-    width: 12px; height: 12px;
-    left: 3px; top: 3px;
-    background: #fff;
-    border-radius: 50%;
-    transition: transform var(--ax-t);
-    box-shadow: 0 1px 3px rgba(0,0,0,.2);
-}
-.ax-switch input:checked + .ax-switch-slider { background: var(--ax-p); }
-.ax-switch input:checked + .ax-switch-slider::before { transform: translateX(16px); }
 
 /* ══════════════════════════════════════════════════════════════════
    MISC — Label de grupo legacy
@@ -754,90 +545,178 @@
 }
 
 /* ══════════════════════════════════════════════════════════════════
+   MODULE COLORS — override --ax-p per module
+   Apply class to .admin-section-header or any wrapper.
+   All children using var(--ax-p) auto-inherit the module color.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Tecnología TI */
+.mod-ti {
+    --ax-p:#1d4ed8; --ax-p-dark:#1e40af;
+    --ax-p-bg:rgba(29,78,216,.08); --ax-p-border:rgba(29,78,216,.2); --ax-p-glow:rgba(29,78,216,.16);
+}
+/* Otros Activos */
+.mod-otro {
+    --ax-p:#d97706; --ax-p-dark:#b45309;
+    --ax-p-bg:rgba(217,119,6,.08); --ax-p-border:rgba(217,119,6,.2); --ax-p-glow:rgba(217,119,6,.16);
+}
+/* Préstamos */
+.mod-loan {
+    --ax-p:#0891b2; --ax-p-dark:#0e7490;
+    --ax-p-bg:rgba(8,145,178,.08); --ax-p-border:rgba(8,145,178,.2); --ax-p-glow:rgba(8,145,178,.16);
+}
+/* Asignaciones TI */
+.mod-assign-ti {
+    --ax-p:#16a34a; --ax-p-dark:#15803d;
+    --ax-p-bg:rgba(22,163,74,.08); --ax-p-border:rgba(22,163,74,.2); --ax-p-glow:rgba(22,163,74,.16);
+}
+/* Asignaciones Otros */
+.mod-assign-otro {
+    --ax-p:#7c3aed; --ax-p-dark:#6d28d9;
+    --ax-p-bg:rgba(124,58,237,.08); --ax-p-border:rgba(124,58,237,.2); --ax-p-glow:rgba(124,58,237,.16);
+}
+/* Bajas / Disposals */
+.mod-disposal {
+    --ax-p:#dc2626; --ax-p-dark:#b91c1c;
+    --ax-p-bg:rgba(220,38,38,.08); --ax-p-border:rgba(220,38,38,.2); --ax-p-glow:rgba(220,38,38,.16);
+}
+/* Licencias */
+.mod-license {
+    --ax-p:#9333ea; --ax-p-dark:#7e22ce;
+    --ax-p-bg:rgba(147,51,234,.08); --ax-p-border:rgba(147,51,234,.2); --ax-p-glow:rgba(147,51,234,.16);
+}
+/* Reportes */
+.mod-reports {
+    --ax-p:#059669; --ax-p-dark:#047857;
+    --ax-p-bg:rgba(5,150,105,.08); --ax-p-border:rgba(5,150,105,.2); --ax-p-glow:rgba(5,150,105,.16);
+}
+/* Documentos / Actas */
+.mod-docs {
+    --ax-p:#4338ca; --ax-p-dark:#3730a3;
+    --ax-p-bg:rgba(67,56,202,.08); --ax-p-border:rgba(67,56,202,.2); --ax-p-glow:rgba(67,56,202,.16);
+}
+/* Auditoría */
+.mod-audit {
+    --ax-p:#b45309; --ax-p-dark:#92400e;
+    --ax-p-bg:rgba(180,83,9,.08); --ax-p-border:rgba(180,83,9,.2); --ax-p-glow:rgba(180,83,9,.16);
+}
+/* Colaboradores */
+.mod-collab {
+    --ax-p:#0f4c81; --ax-p-dark:#0d3f6d;
+    --ax-p-bg:rgba(15,76,129,.08); --ax-p-border:rgba(15,76,129,.2); --ax-p-glow:rgba(15,76,129,.16);
+}
+/* Usuarios */
+.mod-users {
+    --ax-p:#374151; --ax-p-dark:#1f2937;
+    --ax-p-bg:rgba(55,65,81,.08); --ax-p-border:rgba(55,65,81,.2); --ax-p-glow:rgba(55,65,81,.16);
+}
+/* Sucursales */
+.mod-branch {
+    --ax-p:#0369a1; --ax-p-dark:#075985;
+    --ax-p-bg:rgba(3,105,161,.08); --ax-p-border:rgba(3,105,161,.2); --ax-p-glow:rgba(3,105,161,.16);
+}
+/* Áreas */
+.mod-area {
+    --ax-p:#6d28d9; --ax-p-dark:#5b21b6;
+    --ax-p-bg:rgba(109,40,217,.08); --ax-p-border:rgba(109,40,217,.2); --ax-p-glow:rgba(109,40,217,.16);
+}
+
+/* ── Hub module tag overrides (badge color per module) ── */
+.hub-tag-loan     { color:#0891b2; background:rgba(8,145,178,.06);   border-color:rgba(8,145,178,.25); }
+.hub-tag-assign   { color:#16a34a; background:rgba(22,163,74,.06);   border-color:rgba(22,163,74,.25); }
+.hub-tag-assign-o { color:#7c3aed; background:rgba(124,58,237,.06);  border-color:rgba(124,58,237,.25); }
+.hub-tag-disposal { color:#dc2626; background:rgba(220,38,38,.06);   border-color:rgba(220,38,38,.25); }
+.hub-tag-license  { color:#9333ea; background:rgba(147,51,234,.06);  border-color:rgba(147,51,234,.25); }
+.hub-tag-reports  { color:#059669; background:rgba(5,150,105,.06);   border-color:rgba(5,150,105,.25); }
+.hub-tag-docs     { color:#4338ca; background:rgba(67,56,202,.06);   border-color:rgba(67,56,202,.25); }
+.hub-tag-audit    { color:#b45309; background:rgba(180,83,9,.06);    border-color:rgba(180,83,9,.25); }
+.hub-tag-collab   { color:#0f4c81; background:rgba(15,76,129,.06);   border-color:rgba(15,76,129,.25); }
+
+/* ── Back button in hub header ─────────────────────────────────── */
+.hub-back-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: .28rem .75rem;
+    border-radius: var(--ax-r-xs);
+    font-size: .76rem; font-weight: 600;
+    background: var(--ax-surface-2);
+    color: var(--ax-text-2) !important;
+    border: 1.5px solid var(--ax-border-2);
+    text-decoration: none !important;
+    transition: all var(--ax-t);
+    white-space: nowrap;
+}
+.hub-back-btn:hover {
+    background: var(--ax-surface);
+    border-color: var(--ax-p);
+    color: var(--ax-p) !important;
+}
+.hub-back-btn i { font-size: .65rem; }
+
+/* ══════════════════════════════════════════════════════════════════
    TEMA ENGINE — aplica CSS vars + guarda en localStorage
    (se inyecta una sola vez en el <head> via include parcial)
    ══════════════════════════════════════════════════════════════════ */
 </style>
 <script>
 (function axThemeInit() {
-    const root = document.documentElement;
+    var root = document.documentElement;
 
-    /* ── Helpers ────────────────────────────────────────────────── */
-    function hexToRgba(hex, a) {
-        const r = parseInt(hex.slice(1,3),16);
-        const g = parseInt(hex.slice(3,5),16);
-        const b = parseInt(hex.slice(5,7),16);
+    function hexToRgba(h, a) {
+        var r=parseInt(h.slice(1,3),16), g=parseInt(h.slice(3,5),16), b=parseInt(h.slice(5,7),16);
         return 'rgba('+r+','+g+','+b+','+a+')';
     }
-    function lightenDarken(hex, amount) {
-        let r = Math.max(0,Math.min(255, parseInt(hex.slice(1,3),16)+amount));
-        let g = Math.max(0,Math.min(255, parseInt(hex.slice(3,5),16)+amount));
-        let b = Math.max(0,Math.min(255, parseInt(hex.slice(5,7),16)+amount));
+    function lightenDarken(hex, amt) {
+        var r=Math.max(0,Math.min(255,parseInt(hex.slice(1,3),16)+amt));
+        var g=Math.max(0,Math.min(255,parseInt(hex.slice(3,5),16)+amt));
+        var b=Math.max(0,Math.min(255,parseInt(hex.slice(5,7),16)+amt));
         return '#'+[r,g,b].map(function(x){return x.toString(16).padStart(2,'0');}).join('');
     }
-
-    /* ── Aplica un color primario al :root ──────────────────────── */
-    function applyPrimary(hex) {
-        root.style.setProperty('--ax-p',        hex);
-        root.style.setProperty('--ax-p-dark',   lightenDarken(hex, -20));
-        root.style.setProperty('--ax-p-bg',     hexToRgba(hex, 0.08));
-        root.style.setProperty('--ax-p-glow',   hexToRgba(hex, 0.16));
-        root.style.setProperty('--ax-p-border', hexToRgba(hex, 0.25));
+    function applyPrimary(h) {
+        root.style.setProperty('--ax-p',        h);
+        root.style.setProperty('--ax-p-dark',   lightenDarken(h, -20));
+        root.style.setProperty('--ax-p-bg',     hexToRgba(h, 0.08));
+        root.style.setProperty('--ax-p-glow',   hexToRgba(h, 0.16));
+        root.style.setProperty('--ax-p-border', hexToRgba(h, 0.25));
     }
 
-    /* ── 1. Tema global ─────────────────────────────────────────── */
+    /* ── 1. Color global guardado ──────────────────────────────── */
     var stored = JSON.parse(localStorage.getItem('axvos_theme') || '{}');
-    if (stored.primary) { applyPrimary(stored.primary); }
-    if (stored.dark)    { root.setAttribute('data-theme', 'dark'); }
+    if (stored.primary) applyPrimary(stored.primary);
 
     /* ── 2. Color por módulo (override si modo = 'custom') ──────── */
-    (function applyModuleColor() {
-        var mods = JSON.parse(localStorage.getItem('axvos_modules') || '{}');
-        if (mods.mode !== 'custom' || !mods.colors) return;
-
+    var mods = JSON.parse(localStorage.getItem('axvos_modules') || '{}');
+    if (mods.mode === 'custom' && mods.colors) {
         var path = window.location.pathname;
-
-        // Mapa: clave → prefijos de ruta (orden importa: más específico primero)
         var MAP = [
-            ['otro-disposals',  ['/assets/disposals']],
-            ['otro-loans',      ['/assets/loans']],
-            ['otro-assignments',['/assets/assignments']],
-            ['otro-assets',     ['/assets', '/otro']],
-            ['ti-disposals',    ['/tech/disposals']],
-            ['ti-loans',        ['/tech/loans']],
-            ['ti-assignments',  ['/tech/assignments']],
-            ['ti-assets',       ['/tech/assets', '/tech']],
-            ['axi',             ['/ai']],
-            ['admin',           ['/admin']],
+            ['otro-disposals',   ['/assets/disposals']],
+            ['otro-loans',       ['/assets/loans']],
+            ['otro-assignments', ['/assets/assignments']],
+            ['otro-assets',      ['/assets', '/otro']],
+            ['ti-disposals',     ['/tech/disposals']],
+            ['ti-loans',         ['/tech/loans']],
+            ['ti-assignments',   ['/tech/assignments']],
+            ['ti-assets',        ['/tech/assets', '/tech']],
+            ['axi',              ['/ai']],
+            ['admin',            ['/admin']],
         ];
-
         for (var i = 0; i < MAP.length; i++) {
-            var key    = MAP[i][0];
-            var paths  = MAP[i][1];
-            var color  = mods.colors[key];
+            var key   = MAP[i][0];
+            var paths = MAP[i][1];
+            var color = mods.colors[key];
             if (!color) continue;
             for (var j = 0; j < paths.length; j++) {
-                if (path.startsWith(paths[j])) {
-                    applyPrimary(color);
-                    return;
-                }
+                if (path.startsWith(paths[j])) { applyPrimary(color); break; }
             }
         }
-    })();
+    }
 
-    /* ── 3. API global axApplyTheme() ───────────────────────────── */
+    /* ── APIs globales (usadas desde Configuración) ─────────────── */
     window.axApplyTheme = function(opts) {
-        var current = JSON.parse(localStorage.getItem('axvos_theme') || '{}');
-        var merged  = Object.assign(current, opts);
-        localStorage.setItem('axvos_theme', JSON.stringify(merged));
-        if (opts.primary !== undefined) { applyPrimary(opts.primary); }
-        if (opts.dark    !== undefined) {
-            opts.dark ? root.setAttribute('data-theme','dark')
-                      : root.removeAttribute('data-theme');
-        }
+        var cur = JSON.parse(localStorage.getItem('axvos_theme') || '{}');
+        Object.assign(cur, opts);
+        localStorage.setItem('axvos_theme', JSON.stringify(cur));
+        if (opts.primary !== undefined) applyPrimary(opts.primary);
     };
-
-    /* ── 4. API global axApplyModuleColor() — llamada desde drawer ─ */
     window.axApplyModuleColor = function(key, hex) {
         var mods = JSON.parse(localStorage.getItem('axvos_modules') || '{}');
         if (!mods.colors) mods.colors = {};
@@ -845,17 +724,19 @@
         else     delete mods.colors[key];
         localStorage.setItem('axvos_modules', JSON.stringify(mods));
     };
-
-    /* ── 5. API global axSetModuleMode() — 'unified' | 'custom' ─── */
     window.axSetModuleMode = function(mode) {
         var mods = JSON.parse(localStorage.getItem('axvos_modules') || '{}');
         mods.mode = mode;
         localStorage.setItem('axvos_modules', JSON.stringify(mods));
-        // Si cambiamos a unificado, volvemos al color global
         if (mode === 'unified') {
             var th = JSON.parse(localStorage.getItem('axvos_theme') || '{}');
             applyPrimary(th.primary || '#00b4d8');
         }
+    };
+    window.axResetTheme = function() {
+        localStorage.removeItem('axvos_theme');
+        localStorage.removeItem('axvos_modules');
+        applyPrimary('#00b4d8');
     };
 })();
 </script>

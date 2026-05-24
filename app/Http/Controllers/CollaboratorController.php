@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreCollaboratorRequest;
+use App\Http\Requests\UpdateCollaboratorRequest;
 use App\Models\Collaborator;
 use App\Models\Branch;
 use App\Models\AssignmentAsset;
@@ -16,7 +18,10 @@ class CollaboratorController extends Controller
 
     public function index(Request $request)
     {
-        $query = Collaborator::with('branch')
+        // Sprint 2: scopeForUser aplica filtro por branch_id segun rol del usuario.
+        // Admin/Gestor_General/Auditor ven todos; demas roles solo su sucursal.
+        $query = Collaborator::forUser($request->user())
+            ->with('branch')
             // Contamos activos asignados actualmente para mostrar badge en la tabla
             ->withCount(['assignments as active_assignments_count' => fn($q) => $q->where('status', 'activa')]);
 
@@ -64,19 +69,8 @@ class CollaboratorController extends Controller
      | GUARDAR
      ========================================================= */
 
-    public function store(Request $request)
+    public function store(StoreCollaboratorRequest $request)
     {
-        $request->validate([
-            'full_name'         => 'required|string|max:255',
-            'document'          => 'required|string|unique:collaborators,document',
-            'email'             => 'nullable|email|max:255',
-            'phone'             => 'nullable|string|max:20',
-            'position'          => 'nullable|string|max:150',
-            'area'              => 'nullable|string|max:150',
-            'modalidad_trabajo' => 'required|in:presencial,remoto,hibrido',
-            'branch_id'         => 'required|exists:branches,id',
-        ]);
-
         Collaborator::create($request->only([
             'full_name', 'document', 'email', 'phone',
             'position', 'area', 'modalidad_trabajo', 'branch_id',
@@ -101,19 +95,8 @@ class CollaboratorController extends Controller
      | ACTUALIZAR
      ========================================================= */
 
-    public function update(Request $request, Collaborator $collaborator)
+    public function update(UpdateCollaboratorRequest $request, Collaborator $collaborator)
     {
-        $request->validate([
-            'full_name'         => 'required|string|max:255',
-            'document'          => 'required|string|unique:collaborators,document,' . $collaborator->id,
-            'email'             => 'nullable|email|max:255',
-            'phone'             => 'nullable|string|max:20',
-            'position'          => 'nullable|string|max:150',
-            'area'              => 'nullable|string|max:150',
-            'modalidad_trabajo' => 'required|in:presencial,remoto,hibrido',
-            'branch_id'         => 'required|exists:branches,id',
-        ]);
-
         $collaborator->update($request->only([
             'full_name', 'document', 'email', 'phone',
             'position', 'area', 'modalidad_trabajo', 'branch_id',
@@ -181,6 +164,11 @@ class CollaboratorController extends Controller
             ->orderBy('assignment_date', 'desc')
             ->get();
 
+        // Licencias de Software asignadas directamente a este colaborador
+        $assignedLicenses = \App\Models\SoftwareLicenseSeat::where('collaborator_id', $collaborator->id)
+            ->with(['softwareLicense'])
+            ->get();
+
         // Stats para el header del expediente
         $stats = [
             'ti'       => $tiItems->count(),
@@ -188,6 +176,7 @@ class CollaboratorController extends Controller
             'loans_ti' => $activeTiLoans->count(),
             'loans_otro' => $activeOtroLoans->count(),
             'history'  => $assignmentHistory->count(),
+            'licenses' => $assignedLicenses->count(),
         ];
 
         return view('Collaborators.show', compact(
@@ -197,6 +186,7 @@ class CollaboratorController extends Controller
             'activeTiLoans',
             'activeOtroLoans',
             'assignmentHistory',
+            'assignedLicenses',
             'stats'
         ));
     }

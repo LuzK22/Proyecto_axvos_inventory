@@ -12,7 +12,14 @@ return new class extends Migration
             return;
         }
 
-        DB::statement('ALTER TABLE assignments MODIFY collaborator_id BIGINT UNSIGNED NULL');
+        // Driver-aware: sqlite no soporta MODIFY COLUMN; usamos Schema::change().
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            Schema::table('assignments', function ($table) {
+                $table->unsignedBigInteger('collaborator_id')->nullable()->change();
+            });
+        } else {
+            DB::statement('ALTER TABLE assignments MODIFY collaborator_id BIGINT UNSIGNED NULL');
+        }
     }
 
     public function down(): void
@@ -28,7 +35,13 @@ return new class extends Migration
                 ->update(['collaborator_id' => $fallbackCollaboratorId]);
         }
 
-        DB::statement('ALTER TABLE assignments MODIFY collaborator_id BIGINT UNSIGNED NOT NULL');
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            Schema::table('assignments', function ($table) {
+                $table->unsignedBigInteger('collaborator_id')->nullable(false)->change();
+            });
+        } else {
+            DB::statement('ALTER TABLE assignments MODIFY collaborator_id BIGINT UNSIGNED NOT NULL');
+        }
     }
 };
 

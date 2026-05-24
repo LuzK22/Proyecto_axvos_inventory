@@ -2,25 +2,28 @@
 @section('title', 'Préstamos — Otros Activos')
 
 @section('content_header')
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-            <li class="breadcrumb-item"><span>Otros Activos</span></li>
-            <li class="breadcrumb-item active">Préstamos</li>
-        </ol>
-    </nav>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb" style="list-style:none;padding:0;margin:0;display:flex;gap:4px;font-size:.8rem;color:#64748b;">
+        <li><a href="{{ route('dashboard') }}" style="color:#64748b;text-decoration:none;">Dashboard</a></li>
+        <li style="opacity:.4;margin:0 2px;">/</li>
+        <li><a href="{{ route('assets.hub') }}" style="color:#64748b;text-decoration:none;">Otros Activos</a></li>
+        <li style="opacity:.4;margin:0 2px;">/</li>
+        <li style="color:#1e293b;font-weight:600;">Préstamos</li>
+    </ul>
+    <a href="{{ route('assets.hub') }}" class="hub-back-btn"><i class="fas fa-arrow-left"></i> Volver</a>
+</div>
 @stop
 
 @section('content')
 
-<div class="admin-section-header mb-4">
+<div class="admin-section-header mod-loan mb-4">
     <div class="d-flex align-items-center">
         <div class="asc-icon mr-3"><i class="fas fa-handshake"></i></div>
         <div class="flex-grow-1">
             <h5 class="asc-title">Préstamos — Otros Activos</h5>
             <p class="asc-subtitle">Préstamos temporales de mobiliario, enseres y otros activos</p>
         </div>
-        <span class="hub-module-tag hub-tag-otros ml-3">OTROS</span>
+        <span class="hub-module-tag hub-tag-loan ml-3">Préstamos</span>
     </div>
 </div>
 

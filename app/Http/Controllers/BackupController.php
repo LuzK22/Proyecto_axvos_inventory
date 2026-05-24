@@ -85,6 +85,12 @@ class BackupController extends Controller
     /** Descarga un archivo de respaldo */
     public function download(Request $request, string $filename): StreamedResponse
     {
+        // Sprint 1 — anti path-traversal:
+        // 1) Reducir a basename para descartar segmentos como ../../etc/passwd.
+        // 2) Validar contra patrón estricto de nombre de backup.
+        $filename = basename($filename);
+        abort_unless(preg_match('/^backup-[\w.\-]+\.zip$/', $filename) === 1, 404, 'Nombre de respaldo inválido.');
+
         $path = config('app.name') . '/' . $filename;
 
         abort_unless(Storage::disk('local')->exists($path), 404, 'Respaldo no encontrado.');

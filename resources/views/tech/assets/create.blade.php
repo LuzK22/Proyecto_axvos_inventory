@@ -3,13 +3,14 @@
 @section('title', 'Registrar Activo TI')
 
 @section('content_header')
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('tech.assets.hub') }}">Activos TI</a></li>
-            <li class="breadcrumb-item active">Registrar Activo</li>
-        </ol>
-    </nav>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('tech.assets.hub') }}">Activos TI</a></li>
+        <li><a href="{{ route('tech.assets.index') }}">Inventario</a></li>
+        <li class="active">Registrar Activo</li>
+    </ul>
+</div>
 @stop
 
 @section('content')
@@ -256,6 +257,27 @@
                         </div>
                     </div>
 
+                    <div class="form-row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="font-weight-bold">Fecha de Vencimiento de Garantía</label>
+                                <input type="date" name="warranty_expires_at" class="form-control @error('warranty_expires_at') is-invalid @enderror"
+                                       value="{{ old('warranty_expires_at') }}"
+                                       max="{{ date('Y-m-d', strtotime('+5 years')) }}">
+                                @error('warranty_expires_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="font-weight-bold">Próxima Fecha de Mantenimiento</label>
+                                <input type="date" name="next_maintenance_at" class="form-control @error('next_maintenance_at') is-invalid @enderror"
+                                       value="{{ old('next_maintenance_at') }}"
+                                       min="{{ date('Y-m-d') }}">
+                                @error('next_maintenance_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                    </div>
+
                     <hr class="mt-1 mb-2">
                     <p class="text-muted small mb-2">
                         <i class="fas fa-calculator mr-1" style="color:#059669;"></i>
@@ -329,13 +351,13 @@
     {{-- ── Columna lateral ───────────────────────────────────────────── --}}
     <div class="col-lg-4">
 
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <button type="submit" class="btn btn-primary btn-block">
-                    <i class="fas fa-save mr-1"></i> Guardar Activo
+        <div class="corp-card" style="margin-bottom:1rem;">
+            <div style="padding:1rem;display:flex;flex-direction:column;gap:.5rem;">
+                <button type="submit" class="btn-corp btn-corp-primary" style="width:100%;justify-content:center;">
+                    <i class="fas fa-save"></i> Guardar Activo
                 </button>
-                <a href="{{ route('tech.assets.index') }}" class="btn btn-outline-secondary btn-block mt-2">
-                    <i class="fas fa-arrow-left mr-1"></i> Volver al Listado
+                <a href="{{ route('tech.assets.index') }}" class="btn-corp btn-corp-outline" style="width:100%;justify-content:center;">
+                    <i class="fas fa-arrow-left"></i> Volver al Listado
                 </a>
             </div>
         </div>
@@ -386,11 +408,9 @@
 @stop
 
 @section('css')
+@include('partials._corp-styles')
 <style>
-.card { border-radius: 10px; }
-
 .section-toggle:hover { background-color: rgba(0,0,0,.02); }
-
 .toggle-chevron { transition: transform .25s ease; }
 .toggle-chevron.rotated { transform: rotate(180deg); }
 </style>

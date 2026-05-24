@@ -8,7 +8,7 @@
     <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
         <div class="d-flex align-items-center">
             <i class="fas fa-check-circle fa-lg mr-2"></i>
-            <div>{!! session('success') !!}</div>
+            <div>{{ session('success') }}</div>
         </div>
         <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
             <span aria-hidden="true">&times;</span>
@@ -20,7 +20,7 @@
     <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
         <div class="d-flex align-items-center">
             <i class="fas fa-exclamation-circle fa-lg mr-2"></i>
-            <div>{!! session('error') !!}</div>
+            <div>{{ session('error') }}</div>
         </div>
         <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
             <span aria-hidden="true">&times;</span>
@@ -32,7 +32,7 @@
     <div class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert">
         <div class="d-flex align-items-center">
             <i class="fas fa-exclamation-triangle fa-lg mr-2"></i>
-            <div>{!! session('warning') !!}</div>
+            <div>{{ session('warning') }}</div>
         </div>
         <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
             <span aria-hidden="true">&times;</span>
@@ -44,7 +44,7 @@
     <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert">
         <div class="d-flex align-items-center">
             <i class="fas fa-info-circle fa-lg mr-2"></i>
-            <div>{!! session('info') !!}</div>
+            <div>{{ session('info') }}</div>
         </div>
         <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
             <span aria-hidden="true">&times;</span>

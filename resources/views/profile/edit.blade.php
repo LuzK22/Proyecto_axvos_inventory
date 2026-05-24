@@ -2,26 +2,26 @@
 
 @section('title', 'Mi Perfil')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-    <div class="d-flex align-items-center">
-        <div class="mr-3" style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#00b4d8,#0077b6);
-             display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:#fff;font-weight:700;">
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li class="active">Mi Perfil</li>
+    </ul>
+    <div class="d-flex align-items-center" style="gap:8px;">
+        <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#00b4d8,#0077b6);display:flex;align-items:center;justify-content:center;font-size:.95rem;color:#fff;font-weight:700;flex-shrink:0;">
             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
         </div>
         <div>
-            <h1 class="m-0" style="color:#0d1b2a;font-size:1.4rem;">
-                {{ auth()->user()->name }}
-            </h1>
-            <small class="text-muted">
-                {{ auth()->user()->email }}
-                &nbsp;·&nbsp;
-                {{ auth()->user()->roles->first()?->name ?? 'Sin rol' }}
-                @if(auth()->user()->branch)
-                    &nbsp;·&nbsp; {{ auth()->user()->branch->name }}
-                @endif
-            </small>
+            <div style="font-size:.85rem;font-weight:700;color:var(--corp-text);line-height:1.1;">{{ auth()->user()->name }}</div>
+            <div style="font-size:.7rem;color:var(--corp-muted);">{{ auth()->user()->roles->first()?->name ?? 'Sin rol' }}@if(auth()->user()->branch) &nbsp;·&nbsp; {{ auth()->user()->branch->name }}@endif</div>
         </div>
     </div>
+</div>
 @endsection
 
 @section('js')
@@ -125,19 +125,22 @@ document.addEventListener('DOMContentLoaded', function () {
                 </div>
             @endif
 
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-dark text-white">
-                    <h5 class="mb-0"><i class="fas fa-user mr-2"></i>Información del perfil</h5>
+            <div class="corp-card mb-4">
+                <div class="corp-card-header">
+                    <span class="corp-card-title">
+                        <i class="fas fa-user"></i>
+                        Información del perfil
+                    </span>
                 </div>
-                <div class="card-body">
+                <div style="padding:1.25rem;">
                     <form method="POST" action="{{ route('profile.update') }}">
                         @csrf
                         @method('patch')
 
                         <div class="form-group">
-                            <label for="name" class="font-weight-bold">Nombre completo</label>
+                            <label for="name" class="text-muted small mb-1">Nombre completo</label>
                             <input type="text" id="name" name="name"
-                                   class="form-control @error('name') is-invalid @enderror"
+                                   class="form-control form-control-sm @error('name') is-invalid @enderror"
                                    value="{{ old('name', $user->name) }}"
                                    required autofocus>
                             @error('name')
@@ -146,9 +149,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
 
                         <div class="form-group">
-                            <label for="email" class="font-weight-bold">Correo electrónico</label>
+                            <label for="email" class="text-muted small mb-1">Correo electrónico</label>
                             <input type="email" id="email" name="email"
-                                   class="form-control @error('email') is-invalid @enderror"
+                                   class="form-control form-control-sm @error('email') is-invalid @enderror"
                                    value="{{ old('email', $user->email) }}"
                                    required>
                             @error('email')
@@ -156,55 +159,57 @@ document.addEventListener('DOMContentLoaded', function () {
                             @enderror
                         </div>
 
-                        {{-- Info de solo lectura --}}
                         <div class="row">
                             <div class="col-md-4">
                                 <div class="form-group">
-                                    <label class="font-weight-bold text-muted">Rol asignado</label>
-                                    <input type="text" class="form-control"
+                                    <label class="text-muted small mb-1">Rol asignado</label>
+                                    <input type="text" class="form-control form-control-sm"
                                            value="{{ $user->roles->first()?->name ?? 'Sin rol' }}"
                                            readonly disabled>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group">
-                                    <label class="font-weight-bold text-muted">Sucursal</label>
-                                    <input type="text" class="form-control"
+                                    <label class="text-muted small mb-1">Sucursal</label>
+                                    <input type="text" class="form-control form-control-sm"
                                            value="{{ $user->branch?->name ?? 'Sin sucursal' }}"
                                            readonly disabled>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="form-group">
-                                    <label class="font-weight-bold text-muted">Miembro desde</label>
-                                    <input type="text" class="form-control"
+                                    <label class="text-muted small mb-1">Miembro desde</label>
+                                    <input type="text" class="form-control form-control-sm"
                                            value="{{ $user->created_at->format('d/m/Y') }}"
                                            readonly disabled>
                                 </div>
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save mr-1"></i> Guardar cambios
+                        <button type="submit" class="btn-corp btn-corp-primary btn-corp-sm">
+                            <i class="fas fa-save"></i> Guardar cambios
                         </button>
                     </form>
                 </div>
             </div>
 
             {{-- Cambiar contraseña --}}
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-dark text-white">
-                    <h5 class="mb-0"><i class="fas fa-key mr-2"></i>Cambiar contraseña</h5>
+            <div class="corp-card mb-4" id="update-password-form">
+                <div class="corp-card-header">
+                    <span class="corp-card-title">
+                        <i class="fas fa-key"></i>
+                        Cambiar contraseña
+                    </span>
                 </div>
-                <div class="card-body">
+                <div style="padding:1.25rem;">
                     <form method="POST" action="{{ route('password.update') }}">
                         @csrf
                         @method('put')
 
                         <div class="form-group">
-                            <label for="current_password" class="font-weight-bold">Contraseña actual</label>
+                            <label for="current_password" class="text-muted small mb-1">Contraseña actual</label>
                             <input type="password" id="current_password" name="current_password"
-                                   class="form-control @error('current_password', 'updatePassword') is-invalid @enderror"
+                                   class="form-control form-control-sm @error('current_password', 'updatePassword') is-invalid @enderror"
                                    autocomplete="current-password">
                             @error('current_password', 'updatePassword')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -212,9 +217,9 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
 
                         <div class="form-group">
-                            <label for="password" class="font-weight-bold">Nueva contraseña</label>
+                            <label for="password" class="text-muted small mb-1">Nueva contraseña</label>
                             <input type="password" id="password" name="password"
-                                   class="form-control @error('password', 'updatePassword') is-invalid @enderror"
+                                   class="form-control form-control-sm @error('password', 'updatePassword') is-invalid @enderror"
                                    autocomplete="new-password">
                             @error('password', 'updatePassword')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -222,31 +227,34 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
 
                         <div class="form-group">
-                            <label for="password_confirmation" class="font-weight-bold">Confirmar nueva contraseña</label>
+                            <label for="password_confirmation" class="text-muted small mb-1">Confirmar nueva contraseña</label>
                             <input type="password" id="password_confirmation" name="password_confirmation"
-                                   class="form-control"
+                                   class="form-control form-control-sm"
                                    autocomplete="new-password">
                         </div>
 
-                        <button type="submit" class="btn btn-warning">
-                            <i class="fas fa-lock mr-1"></i> Actualizar contraseña
+                        <button type="submit" class="btn-corp btn-corp-outline btn-corp-sm">
+                            <i class="fas fa-lock"></i> Actualizar contraseña
                         </button>
                     </form>
                 </div>
             </div>
 
-            {{-- Eliminación de cuenta --}}
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-dark text-white">
-                    <h5 class="mb-0"><i class="fas fa-signature mr-2"></i>Firma base para actas</h5>
+            {{-- Firma base para actas --}}
+            <div class="corp-card mb-4">
+                <div class="corp-card-header">
+                    <span class="corp-card-title">
+                        <i class="fas fa-signature"></i>
+                        Firma base para actas
+                    </span>
                 </div>
-                <div class="card-body">
-                    <p class="text-muted mb-3">
+                <div style="padding:1.25rem;">
+                    <p class="text-muted small mb-3">
                         Guarda tu firma una sola vez. Cuando crees un acta como responsable, se pondra automaticamente.
                     </p>
 
                     @if(!empty($user->default_signature_data))
-                        <div class="mb-3 p-2 border rounded text-center bg-light">
+                        <div class="mb-3 p-2 text-center" style="border:1px solid var(--corp-border);border-radius:var(--corp-radius-sm);background:var(--corp-bg);">
                             <small class="text-muted d-block mb-2">Firma actual guardada</small>
                             <img src="{{ $user->default_signature_data }}" alt="Firma actual" style="max-height:90px;max-width:100%;">
                         </div>
@@ -272,19 +280,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
                         <div class="tab-content">
                             <div class="tab-pane fade show active" id="draw-sign-tab">
-                                <canvas id="profileSignCanvas" height="150" style="width:100%;border:2px dashed #cbd5e1;border-radius:8px;background:#fafafa;"></canvas>
+                                <canvas id="profileSignCanvas" height="150" style="width:100%;border:2px dashed var(--corp-border-dark);border-radius:var(--corp-radius-sm);background:var(--corp-bg);"></canvas>
                                 <div class="d-flex justify-content-between mt-2">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="clearProfileSign">
-                                        <i class="fas fa-eraser mr-1"></i> Limpiar
+                                    <button type="button" class="btn-corp btn-corp-outline btn-corp-sm" id="clearProfileSign">
+                                        <i class="fas fa-eraser"></i> Limpiar
                                     </button>
                                     <small class="text-muted align-self-center">Usa mouse o dedo</small>
                                 </div>
                             </div>
                             <div class="tab-pane fade" id="upload-sign-tab">
-                                <div class="border rounded p-3 text-center bg-light">
+                                <div class="p-3 text-center" style="border:1px solid var(--corp-border);border-radius:var(--corp-radius-sm);background:var(--corp-bg);">
                                     <input type="file" id="profileSignUpload" accept="image/*" class="d-none">
-                                    <button type="button" class="btn btn-outline-primary btn-sm" id="chooseSignImg">
-                                        <i class="fas fa-image mr-1"></i> Seleccionar imagen
+                                    <button type="button" class="btn-corp btn-corp-outline btn-corp-sm" id="chooseSignImg">
+                                        <i class="fas fa-image"></i> Seleccionar imagen
                                     </button>
                                     <div id="profileSignPreviewWrap" class="mt-3 d-none">
                                         <img id="profileSignPreview" src="" alt="Preview firma" style="max-height:120px;max-width:100%;">
@@ -293,25 +301,26 @@ document.addEventListener('DOMContentLoaded', function () {
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-success mt-3" id="saveSignatureBtn">
-                            <i class="fas fa-save mr-1"></i> Guardar firma base
+                        <button type="submit" class="btn-corp btn-corp-primary btn-corp-sm mt-3" id="saveSignatureBtn">
+                            <i class="fas fa-save"></i> Guardar firma base
                         </button>
                     </form>
                 </div>
             </div>
 
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-secondary text-white">
-                    <h5 class="mb-0">
-                        <i class="fas fa-user-slash mr-2"></i>Eliminación de cuenta
-                    </h5>
+            <div class="corp-card mb-4" style="border-left:3px solid var(--corp-muted);">
+                <div class="corp-card-header">
+                    <span class="corp-card-title">
+                        <i class="fas fa-user-slash" style="color:var(--corp-muted);"></i>
+                        Eliminación de cuenta
+                    </span>
                 </div>
-                <div class="card-body">
+                <div style="padding:1.25rem;">
                     <div class="d-flex align-items-start">
-                        <i class="fas fa-info-circle text-secondary mt-1 mr-3" style="font-size:1.1rem;"></i>
+                        <i class="fas fa-info-circle text-muted mt-1 mr-3"></i>
                         <div>
-                            <strong class="d-block mb-1">Las cuentas no pueden eliminarse directamente.</strong>
-                            <span class="text-muted">
+                            <strong class="d-block mb-1" style="font-size:.84rem;">Las cuentas no pueden eliminarse directamente.</strong>
+                            <span class="text-muted small">
                                 Si necesitas eliminar tu cuenta, comunícate con el Administrador del sistema.
                                 El proceso sigue los procedimientos de seguridad establecidos conforme a la
                                 <strong>Ley 1581 de 2012</strong> (protección de datos personales en Colombia).

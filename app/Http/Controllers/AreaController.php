@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreAreaRequest;
+use App\Http\Requests\UpdateAreaRequest;
 use App\Models\Area;
 use App\Models\Branch;
 use Illuminate\Http\Request;
@@ -20,14 +22,8 @@ class AreaController extends Controller
         return view('areas.create', compact('branches'));
     }
 
-    public function store(Request $request)
+    public function store(StoreAreaRequest $request)
     {
-        $request->validate([
-            'name'        => 'required|string|max:100',
-            'description' => 'nullable|string|max:255',
-            'branch_id'   => 'nullable|exists:branches,id',
-        ]);
-
         Area::create($request->only('name', 'description', 'branch_id') + ['active' => true]);
 
         // Si se abrió desde una ventana nueva (popup), cerrarla
@@ -44,15 +40,8 @@ class AreaController extends Controller
         return view('areas.edit', compact('area', 'branches'));
     }
 
-    public function update(Request $request, Area $area)
+    public function update(UpdateAreaRequest $request, Area $area)
     {
-        $request->validate([
-            'name'        => 'required|string|max:100',
-            'description' => 'nullable|string|max:255',
-            'branch_id'   => 'nullable|exists:branches,id',
-            'active'      => 'boolean',
-        ]);
-
         $area->update($request->only('name', 'description', 'branch_id', 'active'));
         return redirect()->route('areas.index')->with('success', 'Área actualizada.');
     }

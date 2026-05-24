@@ -1,59 +1,136 @@
 @extends('adminlte::page')
 @section('title', 'Auditoría Global')
 
+@section('css')
+@include('partials._corp-styles')
+<style>
+.audit-section-card {
+    background: var(--corp-surface);
+    border: 1px solid var(--corp-border);
+    border-radius: var(--corp-radius);
+    box-shadow: var(--corp-shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.audit-section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--corp-border);
+    background: var(--corp-bg);
+}
+.audit-section-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 1rem;
+}
+.audit-section-title {
+    font-size: .88rem;
+    font-weight: 700;
+    color: var(--corp-text);
+    line-height: 1.2;
+}
+.audit-section-sub {
+    font-size: .72rem;
+    color: var(--corp-muted-light);
+    margin-top: 1px;
+}
+.audit-section-body { flex: 1; }
+.audit-module-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--corp-border);
+    text-decoration: none !important;
+    color: var(--corp-text) !important;
+    transition: background .12s ease;
+}
+.audit-module-row:last-child { border-bottom: none; }
+.audit-module-row:hover { background: var(--corp-bg); }
+.audit-module-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: .9rem;
+}
+.audit-module-info { flex: 1; }
+.audit-module-info strong {
+    display: block;
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--corp-text);
+    line-height: 1.2;
+}
+.audit-module-info small { font-size: .74rem; color: var(--corp-muted); }
+.audit-module-arrow { font-size: .6rem; color: var(--corp-border-dark); flex-shrink: 0; }
+.audit-module-row:hover .audit-module-arrow { color: var(--corp-muted); }
+</style>
+@stop
+
 @section('content_header')
-<div class="d-flex justify-content-between align-items-center">
-    <div>
-        <h1 class="m-0 font-weight-bold" style="color:#1e293b;font-size:1.4rem;letter-spacing:-.01em;">
-            <i class="fas fa-search-dollar mr-2" style="color:#334155;"></i>
-            Auditoría Global
-        </h1>
-        <small class="text-muted">Inventario · Movimientos · Seguridad — {{ now()->format('d/m/Y') }}</small>
-    </div>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li class="active">Auditoría Global</li>
+    </ul>
+    <small class="text-muted" style="font-size:.74rem;">{{ now()->format('d/m/Y') }}</small>
 </div>
 @stop
 
 @section('content')
+@include('partials._alerts')
 
 {{-- ── KPI Strip ───────────────────────────────────────────────────────── --}}
-<div class="card shadow-sm mb-4" style="border:1px solid #e2e8f0;border-radius:10px;">
-    <div class="card-body py-3">
+<div class="corp-card mb-4">
+    <div style="padding:.75rem 1.25rem;">
         <div class="row text-center" style="gap:0;">
 
-            <div class="col audit-kpi" style="border-right:1px solid #e2e8f0;">
-                <div class="audit-kpi-num">{{ number_format($stats['total_assets']) }}</div>
-                <div class="audit-kpi-label">Activos registrados</div>
+            <div class="col audit-kpi-cell" style="border-right:1px solid var(--corp-border);">
+                <div style="font-size:1.55rem;font-weight:900;line-height:1;color:var(--corp-text);">{{ number_format($stats['total_assets']) }}</div>
+                <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);margin-top:3px;">Activos registrados</div>
             </div>
 
-            <div class="col audit-kpi" style="border-right:1px solid #e2e8f0;">
-                <div class="audit-kpi-num text-primary">{{ number_format($stats['ti_assets']) }}</div>
-                <div class="audit-kpi-label">Activos TI</div>
+            <div class="col audit-kpi-cell" style="border-right:1px solid var(--corp-border);">
+                <div style="font-size:1.55rem;font-weight:900;line-height:1;color:var(--corp-primary);">{{ number_format($stats['ti_assets']) }}</div>
+                <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);margin-top:3px;">Activos TI</div>
             </div>
 
-            <div class="col audit-kpi" style="border-right:1px solid #e2e8f0;">
-                <div class="audit-kpi-num" style="color:#6d28d9;">{{ number_format($stats['otro_assets']) }}</div>
-                <div class="audit-kpi-label">Otros activos</div>
+            <div class="col audit-kpi-cell" style="border-right:1px solid var(--corp-border);">
+                <div style="font-size:1.55rem;font-weight:900;line-height:1;color:#6d28d9;">{{ number_format($stats['otro_assets']) }}</div>
+                <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);margin-top:3px;">Otros activos</div>
             </div>
 
-            <div class="col audit-kpi" style="border-right:1px solid #e2e8f0;">
-                <div class="audit-kpi-num text-success">{{ number_format($stats['active_assignments']) }}</div>
-                <div class="audit-kpi-label">Asignaciones activas</div>
+            <div class="col audit-kpi-cell" style="border-right:1px solid var(--corp-border);">
+                <div style="font-size:1.55rem;font-weight:900;line-height:1;color:#16a34a;">{{ number_format($stats['active_assignments']) }}</div>
+                <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);margin-top:3px;">Asignaciones activas</div>
             </div>
 
-            <div class="col audit-kpi" style="border-right:1px solid #e2e8f0;">
-                <div class="audit-kpi-num text-warning">{{ number_format($stats['active_loans']) }}</div>
-                <div class="audit-kpi-label">Préstamos activos</div>
+            <div class="col audit-kpi-cell" style="border-right:1px solid var(--corp-border);">
+                <div style="font-size:1.55rem;font-weight:900;line-height:1;color:#d97706;">{{ number_format($stats['active_loans']) }}</div>
+                <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--corp-muted);margin-top:3px;">Préstamos activos</div>
             </div>
 
-            <div class="col audit-kpi">
+            <div class="col audit-kpi-cell">
                 @if($stats['overdue_loans'] > 0)
-                    <div class="audit-kpi-num text-danger">{{ number_format($stats['overdue_loans']) }}</div>
-                    <div class="audit-kpi-label">
-                        <span class="badge badge-danger" style="font-size:.65rem;">Vencidos</span>
+                    <div style="font-size:1.55rem;font-weight:900;line-height:1;color:#dc2626;">{{ number_format($stats['overdue_loans']) }}</div>
+                    <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-top:3px;">
+                        <span class="bs bs-danger" style="font-size:.6rem;">Vencidos</span>
                     </div>
                 @else
-                    <div class="audit-kpi-num text-success">0</div>
-                    <div class="audit-kpi-label text-success" style="font-weight:600;">Sin vencidos</div>
+                    <div style="font-size:1.55rem;font-weight:900;line-height:1;color:#16a34a;">0</div>
+                    <div style="font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#16a34a;margin-top:3px;">Sin vencidos</div>
                 @endif
             </div>
 
@@ -149,7 +226,7 @@
                         <small>
                             {{ $stats['active_loans'] }} activos
                             @if($stats['overdue_loans'] > 0)
-                                &nbsp;<span class="badge badge-danger" style="font-size:.62rem;">{{ $stats['overdue_loans'] }} vencidos</span>
+                                &nbsp;<span class="bs bs-danger" style="font-size:.6rem;">{{ $stats['overdue_loans'] }} vencidos</span>
                             @endif
                         </small>
                     </span>
@@ -176,7 +253,7 @@
         <div class="audit-section-card h-100">
             <div class="audit-section-header">
                 <span class="audit-section-icon" style="background:#f8fafc;">
-                    <i class="fas fa-shield-alt" style="color:#334155;"></i>
+                    <i class="fas fa-shield-alt" style="color:var(--corp-text-2);"></i>
                 </span>
                 <div>
                     <div class="audit-section-title">Sistema y Seguridad</div>
@@ -224,122 +301,4 @@
 
 </div>
 
-@stop
-
-@section('css')
-<style>
-/* ── KPI Strip ─────────────────────────────────────────────────── */
-.audit-kpi {
-    padding: 6px 8px;
-}
-.audit-kpi-num {
-    font-size: 1.6rem;
-    font-weight: 700;
-    line-height: 1.1;
-    color: #1e293b;
-    letter-spacing: -.02em;
-}
-.audit-kpi-label {
-    font-size: .72rem;
-    color: #64748b;
-    margin-top: 2px;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    font-weight: 500;
-}
-
-/* ── Section cards ─────────────────────────────────────────────── */
-.audit-section-card {
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 1px 4px rgba(0,0,0,.06);
-    display: flex;
-    flex-direction: column;
-}
-.audit-section-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 18px;
-    border-bottom: 1px solid #f1f5f9;
-    background: #fafbfc;
-}
-.audit-section-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    font-size: 1rem;
-}
-.audit-section-title {
-    font-size: .9rem;
-    font-weight: 700;
-    color: #1e293b;
-    line-height: 1.2;
-}
-.audit-section-sub {
-    font-size: .72rem;
-    color: #94a3b8;
-    margin-top: 1px;
-}
-.audit-section-body {
-    flex: 1;
-}
-
-/* ── Module rows ───────────────────────────────────────────────── */
-.audit-module-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 13px 18px;
-    border-bottom: 1px solid #f1f5f9;
-    text-decoration: none !important;
-    color: #1e293b !important;
-    transition: background .12s ease;
-}
-.audit-module-row:last-child {
-    border-bottom: none;
-}
-.audit-module-row:hover {
-    background: #f8fafc;
-    text-decoration: none !important;
-}
-.audit-module-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 7px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    font-size: .9rem;
-}
-.audit-module-info {
-    flex: 1;
-}
-.audit-module-info strong {
-    display: block;
-    font-size: .85rem;
-    font-weight: 600;
-    color: #1e293b;
-    line-height: 1.2;
-}
-.audit-module-info small {
-    font-size: .75rem;
-    color: #64748b;
-}
-.audit-module-arrow {
-    font-size: .65rem;
-    color: #cbd5e1;
-    flex-shrink: 0;
-}
-.audit-module-row:hover .audit-module-arrow {
-    color: #94a3b8;
-}
-</style>
 @stop

@@ -2,15 +2,26 @@
 
 @section('title', $acta->acta_number)
 
+@section('css')
+@include('partials._corp-styles')
+<style>
+.card { border-radius: 10px; }
+.table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+</style>
+@stop
+
 @section('content_header')
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('documents.hub') }}">Documentación</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('actas.index') }}">Actas</a></li>
-            <li class="breadcrumb-item active">{{ $acta->acta_number }}</li>
-        </ol>
-    </nav>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('documents.hub') }}">Documentación</a></li>
+        <li><a href="{{ route('actas.index') }}">Actas</a></li>
+        <li class="active">{{ $acta->acta_number }}</li>
+    </ul>
+    <a href="{{ route('actas.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+        <i class="fas fa-arrow-left"></i> Volver
+    </a>
+</div>
 @stop
 
 @section('content')
@@ -341,11 +352,12 @@
         </div>
 
         {{-- Acciones --}}
-        @if(in_array($acta->status, [\App\Models\Acta::STATUS_BORRADOR, \App\Models\Acta::STATUS_FIRMADA_COLABORADOR, \App\Models\Acta::STATUS_FIRMADA_RESPONSABLE]))
+        @if(in_array($acta->status, [\App\Models\Acta::STATUS_BORRADOR, \App\Models\Acta::STATUS_ENVIADA, \App\Models\Acta::STATUS_FIRMADA_COLABORADOR, \App\Models\Acta::STATUS_FIRMADA_RESPONSABLE]))
         <div class="card shadow-sm mb-3" style="border-top:3px solid #1e3a8a;">
             <div class="card-body">
                 <p class="font-weight-bold mb-2" style="font-size:.85rem;">
-                    <i class="fas fa-paper-plane mr-1" style="color:#1e3a8a;"></i> Enviar para firma
+                    <i class="fas fa-paper-plane mr-1" style="color:#1e3a8a;"></i>
+                    {{ $acta->status === \App\Models\Acta::STATUS_ENVIADA ? 'Re-enviar para firma' : 'Enviar para firma' }}
                 </p>
                 <form method="POST" action="{{ route('actas.send', $acta) }}">
                     @csrf
@@ -384,7 +396,8 @@
                     </div>
 
                     <button class="btn btn-primary btn-sm btn-block mt-2">
-                        <i class="fas fa-paper-plane mr-1"></i> Enviar acta (PDF adjunto)
+                        <i class="fas fa-paper-plane mr-1"></i>
+                        {{ $acta->status === \App\Models\Acta::STATUS_ENVIADA ? 'Re-enviar acta (PDF adjunto)' : 'Enviar acta (PDF adjunto)' }}
                     </button>
                 </form>
             </div>
@@ -509,13 +522,6 @@
     </div>
 </div>
 
-@stop
-
-@section('css')
-<style>
-.card { border-radius: 10px; }
-.table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
-</style>
 @stop
 
 @section('js')

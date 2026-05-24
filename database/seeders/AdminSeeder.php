@@ -38,7 +38,11 @@ class AdminSeeder extends Seeder
                     'ADMIN_PASSWORD no definido en .env. Definelo antes de seedear en produccion.'
                 );
             }
-            $password = 'Axvos.Local.2026!'; // solo dev/local
+            // IMPORTANTE: ADMIN_PASSWORD debe estar definido en .env antes de seedear
+            // en cualquier entorno que no sea local. En local, si no esta definido,
+            // se genera una contrasena aleatoria de 24 chars (se mostrara en consola).
+            $password = env('ADMIN_PASSWORD', \Illuminate\Support\Str::random(24));
+            $this->command->warn("ADMIN_PASSWORD no definido. Password generada: {$password}");
         }
 
         // 3. firstOrCreate evita pisar password/2FA de un admin ya configurado.

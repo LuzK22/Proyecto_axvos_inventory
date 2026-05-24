@@ -55,7 +55,7 @@ class AdminController extends Controller
             ->whereHas('asset.type', fn($q) => $q->where('category', 'TI'))
             ->where('end_date', '<=', now()->addDays(7)->endOfDay())
             ->orderBy('end_date')
-            ->limit(6)
+            ->limit(10)
             ->get();
 
         // ── Actas ──────────────────────────────────────────────────
@@ -217,6 +217,28 @@ class AdminController extends Controller
         $topTiTypes   = ($domain !== 'otro') ? $typeBuilder('TI')   : collect();
         $topOtroTypes = ($domain !== 'ti')   ? $typeBuilder('OTRO') : collect();
 
+        // ── Branch breakdown (ignores branch_id filter — shows all branches) ──
+        $branchRows = DB::table('assets')
+            ->join('asset_types', 'assets.asset_type_id', '=', 'asset_types.id')
+            ->join('branches',    'assets.branch_id',     '=', 'branches.id')
+            ->join('statuses',    'assets.status_id',     '=', 'statuses.id')
+            ->whereNull('assets.deleted_at')
+            ->when($domain === 'ti',   fn($q) => $q->where('asset_types.category', 'TI'))
+            ->when($domain === 'otro', fn($q) => $q->where('asset_types.category', 'OTRO'))
+            ->when($typeId,   fn($q) => $q->where('assets.asset_type_id', $typeId))
+            ->when($dateFrom, fn($q) => $q->where('assets.created_at', '>=', $dateFrom))
+            ->when($dateTo,   fn($q) => $q->where('assets.created_at', '<=', $dateTo . ' 23:59:59'))
+            ->select('branches.name as branch', 'statuses.name as status', DB::raw('count(*) as total'))
+            ->groupBy('branches.name', 'statuses.name')
+            ->orderBy('branches.name')
+            ->get();
+
+        $branchBreakdown = [];
+        foreach ($branchRows as $row) {
+            $branchBreakdown[$row->branch] ??= [];
+            $branchBreakdown[$row->branch][$row->status] = $row->total;
+        }
+
         // ── Assignments ────────────────────────────────────────────
         $assignQ = Assignment::where('status', 'activa');
         if ($branchId) $assignQ->whereHas('collaborator', fn($q) => $q->where('branch_id', $branchId));
@@ -248,10 +270,11 @@ class AdminController extends Controller
                 'collaborators'   => null,
             ],
             'charts' => [
-                'tiByStatus'   => $tiByStatus,
-                'otroByStatus' => $otroByStatus,
-                'topTiTypes'   => $topTiTypes,
-                'topOtroTypes' => $topOtroTypes,
+                'tiByStatus'      => $tiByStatus,
+                'otroByStatus'    => $otroByStatus,
+                'topTiTypes'      => $topTiTypes,
+                'topOtroTypes'    => $topOtroTypes,
+                'branchBreakdown' => $branchBreakdown,
             ],
             'alerts' => [
                 'overdueLoans'    => $overdueLoans,

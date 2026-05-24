@@ -23,6 +23,13 @@ use App\Http\Controllers\AreaController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\ActaExcelTemplateController;
 use App\Http\Controllers\ActaExcelTemplateFieldController;
+use App\Http\Controllers\HealthController;
+use App\Http\Controllers\SoftwareLicenseController;
+
+// Health check público (monitoring) — sobrescribe el /up por defecto de Laravel.
+Route::get('/up', HealthController::class)
+    ->middleware('throttle:60,1')
+    ->name('health');
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\OtroLoanController;
 use App\Http\Controllers\AxiController;
@@ -55,13 +62,16 @@ Route::get('/', function () {
 | FIRMAS PÚBLICAS (sin autenticación — token en URL)
 |--------------------------------------------------------------------------
 */
-Route::get('/sign/{token}',  [ActaController::class, 'signPage'])   ->name('sign.acta');
-Route::post('/sign/{token}', [ActaController::class, 'submitSign']) ->name('sign.acta.submit');
+// Sprint 1: throttle 10/min para mitigar fuerza bruta de tokens y abuso de endpoint público.
+Route::get('/sign/{token}',  [\App\Http\Controllers\Acta\ActaSignController::class, 'signPage'])
+    ->middleware('throttle:10,1')->name('sign.acta');
+Route::post('/sign/{token}', [\App\Http\Controllers\Acta\ActaSignController::class, 'submitSign'])
+    ->middleware('throttle:10,1')->name('sign.acta.submit');
 
 // ONLYOFFICE — sin sesión, sin CSRF, token HMAC propio (funciona con host.docker.internal)
-Route::get('/actas/{acta}/excel/onlyoffice/file', [ActaController::class, 'onlyOfficeFile'])
+Route::get('/actas/{acta}/excel/onlyoffice/file', [\App\Http\Controllers\Acta\ActaOnlyOfficeController::class, 'onlyOfficeFile'])
     ->name('actas.excel.onlyoffice.file');
-Route::post('/actas/{acta}/excel/onlyoffice/callback', [ActaController::class, 'onlyOfficeCallback'])
+Route::post('/actas/{acta}/excel/onlyoffice/callback', [\App\Http\Controllers\Acta\ActaOnlyOfficeController::class, 'onlyOfficeCallback'])
     ->name('actas.excel.onlyoffice.callback')
     ->withoutMiddleware([
         VerifyCsrfToken::class,
@@ -113,9 +123,9 @@ Route::middleware('auth')->prefix('notifications')->name('notifications.')->grou
 */
 Route::middleware(['auth', 'require.2fa'])->prefix('security')->name('security.')->group(function () {
     Route::get('/',                      [SecurityController::class, 'index'])                  ->name('index');
-    Route::delete('/sessions/{id}',      [SecurityController::class, 'revokeSession'])          ->name('sessions.revoke');
-    Route::post('/sessions/revoke-all',  [SecurityController::class, 'revokeAllOtherSessions']) ->name('sessions.revoke-all');
-    Route::post('/2fa/recovery-codes',   [SecurityController::class, 'regenerateRecoveryCodes'])->name('2fa.recovery-codes');
+    Route::delete('/sessions/{id}',      [SecurityController::class, 'revokeSession'])          ->name('sessions.revoke')              ->middleware('throttle:15,1');
+    Route::post('/sessions/revoke-all',  [SecurityController::class, 'revokeAllOtherSessions']) ->name('sessions.revoke-all')          ->middleware('throttle:5,1');
+    Route::post('/2fa/recovery-codes',   [SecurityController::class, 'regenerateRecoveryCodes'])->name('2fa.recovery-codes')           ->middleware('throttle:5,1');
 });
 
 /*
@@ -125,7 +135,9 @@ Route::middleware(['auth', 'require.2fa'])->prefix('security')->name('security.'
 */
 Route::middleware(['auth', 'require.consent', 'require.2fa', 'check.password'])->group(function () {
 
+    // Sprint 1: rate-limit (30/min) y autorización por colección dentro del controlador.
     Route::get('/search/global', [GlobalSearchController::class, 'search'])
+        ->middleware('throttle:30,1')
         ->name('search.global');
 
     /*
@@ -146,13 +158,20 @@ Route::middleware(['auth', 'require.consent', 'require.2fa', 'check.password'])-
     Route::get('/profile', [ProfileController::class, 'edit'])
         ->name('profile.edit');
 
+    Route::get('/profile/export', [ProfileController::class, 'exportData'])
+        ->name('profile.export')
+        ->middleware('throttle:5,1');
+
     Route::patch('/profile', [ProfileController::class, 'update'])
-        ->name('profile.update');
+        ->name('profile.update')
+        ->middleware('throttle:10,1');
     Route::post('/profile/signature', [ProfileController::class, 'updateSignature'])
-        ->name('profile.signature.update');
+        ->name('profile.signature.update')
+        ->middleware('throttle:10,1');
 
     Route::delete('/profile', [ProfileController::class, 'destroy'])
-        ->name('profile.destroy');
+        ->name('profile.destroy')
+        ->middleware('throttle:10,1');
 
     /*
     |--------------------------------------------------------------------------
@@ -272,6 +291,46 @@ Route::middleware(['auth', 'require.consent', 'require.2fa', 'check.password'])-
             Route::get('/reports/hub', [ReportController::class, 'tech'])
                 ->name('reports.hub')
                 ->middleware('can:tech.reports.view');
+
+
+            // ======================
+            // LICENCIAS DE SOFTWARE
+            // ======================
+            Route::get('/software-licenses', [SoftwareLicenseController::class, 'index'])
+                ->name('software-licenses.index')
+                ->middleware('can:tech.assets.view');
+
+            Route::get('/software-licenses/create', [SoftwareLicenseController::class, 'create'])
+                ->name('software-licenses.create')
+                ->middleware('can:tech.assets.create');
+
+            Route::post('/software-licenses', [SoftwareLicenseController::class, 'store'])
+                ->name('software-licenses.store')
+                ->middleware('can:tech.assets.create');
+
+            Route::get('/software-licenses/{softwareLicense}', [SoftwareLicenseController::class, 'show'])
+                ->name('software-licenses.show')
+                ->middleware('can:tech.assets.view');
+
+            Route::get('/software-licenses/{softwareLicense}/edit', [SoftwareLicenseController::class, 'edit'])
+                ->name('software-licenses.edit')
+                ->middleware('can:tech.assets.edit');
+
+            Route::put('/software-licenses/{softwareLicense}', [SoftwareLicenseController::class, 'update'])
+                ->name('software-licenses.update')
+                ->middleware('can:tech.assets.edit');
+
+            Route::delete('/software-licenses/{softwareLicense}', [SoftwareLicenseController::class, 'destroy'])
+                ->name('software-licenses.destroy')
+                ->middleware('can:tech.assets.edit');
+
+            Route::post('/software-licenses/{softwareLicense}/assign', [SoftwareLicenseController::class, 'assignSeat'])
+                ->name('software-licenses.assign')
+                ->middleware('can:tech.assets.assign');
+
+            Route::post('/software-licenses/seats/{seat}/revoke', [SoftwareLicenseController::class, 'revokeSeat'])
+                ->name('software-licenses.seats.revoke')
+                ->middleware('can:tech.assets.assign');
 
             // ======================
             // ACTIVOS TI
@@ -502,47 +561,55 @@ Route::middleware(['auth', 'require.consent', 'require.2fa', 'check.password'])-
 
     // ── Secciones de administración (Level 2) ──────────────────────
     Route::get('/admin/accesos',       fn() => view('admin.sections.accesos'))       ->name('admin.sections.accesos')       ->middleware('can:users.manage');
-    Route::get('/admin/estructura',    fn() => view('admin.sections.estructura'))    ->name('admin.sections.estructura')    ->middleware('auth');
+    Route::get('/admin/estructura',    fn() => view('admin.sections.estructura'))    ->name('admin.sections.estructura')    ->middleware('can:admin.settings');
     Route::get('/admin/configuracion', fn() => view('admin.sections.configuracion')) ->name('admin.sections.configuracion') ->middleware('can:admin.settings');
-    Route::get('/admin/datos',         fn() => view('admin.sections.datos'))         ->name('admin.sections.datos')         ->middleware('auth');
+    Route::get('/admin/datos',         fn() => view('admin.sections.datos'))         ->name('admin.sections.datos')         ->middleware('can:admin.settings');
 
     Route::get('/admin/permissions',  [PermissionController::class, 'index'])  ->name('admin.permissions.index')  ->middleware('can:users.manage');
     Route::post('/admin/permissions', [PermissionController::class, 'update']) ->name('admin.permissions.update') ->middleware('can:users.manage');
     Route::get('/audit/hub',  [AuditController::class, 'hub'])    ->name('audit.hub')    ->middleware('can:audit.view');
     Route::get('/audit/export', [AuditController::class, 'export'])->name('audit.export')->middleware('can:audit.export');
-    Route::get('/documents/hub',   fn() => view('documents.hub'))   ->name('documents.hub')   ->middleware('auth');
+    Route::get('/documents/hub',   fn() => view('documents.hub'))   ->name('documents.hub')   ->middleware('can:actas.view');
 
     /*
     |--------------------------------------------------------------------------
     | ACTAS DIGITALES
     |--------------------------------------------------------------------------
     */
+    // Sprint 1: separar lectura (actas.view) y gestión (actas.manage) para mitigar IDOR.
     Route::prefix('actas')->name('actas.')->middleware('auth')->group(function () {
 
-        Route::get('/',                           [ActaController::class, 'index'])       ->name('index');
-        Route::get('/{acta}',                     [ActaController::class, 'show'])        ->name('show');
-        Route::get('/{acta}/pdf',                 [ActaController::class, 'downloadPdf']) ->name('pdf');
-        Route::get('/{acta}/preview',             [ActaController::class, 'previewPdf'])  ->name('preview');
-        // Excel (plantilla configurable) — rutas específicas ANTES que las genéricas
-        Route::post('/{acta}/excel/draft/save-from-url',    [ActaController::class, 'saveDraftFromUrl'])  ->name('excel.draft.save-from-url');
-        Route::post('/{acta}/excel/draft/upload',           [ActaController::class, 'uploadDraftFile'])   ->name('excel.draft.upload');
-        Route::post('/{acta}/excel/draft',        [ActaController::class, 'generateExcelDraft'])->name('excel.draft.generate');
-        Route::get('/{acta}/excel/draft',         [ActaController::class, 'downloadExcelDraft'])->name('excel.draft.download');
-        Route::get('/{acta}/excel/editor',        [ActaController::class, 'editExcelDraft'])->name('excel.draft.edit');
-        Route::post('/{acta}/excel/editor',       [ActaController::class, 'updateExcelDraftInline'])->name('excel.draft.update');
-        Route::get('/{acta}/excel/onlyoffice',              [ActaController::class, 'onlyOfficeEditor'])  ->name('excel.onlyoffice');
-        Route::post('/{acta}/excel/final',        [ActaController::class, 'uploadExcelFinal'])->name('excel.final.upload');
-        Route::get('/{acta}/excel/final',         [ActaController::class, 'downloadExcelFinal'])->name('excel.final.download');
-        Route::post('/{acta}/fields',             [ActaController::class, 'updateWebFields'])       ->name('fields.update');
-        Route::post('/{acta}/pdf/final',          [ActaController::class, 'generatePdfFinal'])        ->name('pdf.final.generate');   // legacy alias
-        Route::post('/{acta}/pdf/desde-plantilla',[ActaController::class, 'generatePdfFromTemplate'])->name('pdf.desde-plantilla');
-        Route::get('/{acta}/pdf/plantilla',       [ActaController::class, 'previewTemplatePdf'])    ->name('pdf.plantilla.preview');
-        Route::get('/{acta}/pdf/plantilla/download',[ActaController::class, 'downloadTemplatePdf'])->name('pdf.plantilla.download');
-        Route::post('/{acta}/send',               [ActaController::class, 'send'])        ->name('send');
-        Route::post('/{acta}/sign',               [ActaController::class, 'signInternal'])->name('sign.internal');
-        Route::patch('/{acta}/void',              [ActaController::class, 'void'])        ->name('void');
-        Route::post('/generate/{assignment}',          [ActaController::class, 'generate'])         ->name('generate');
-        Route::post('/generate-from-loan/{loan}',      [ActaController::class, 'generateFromLoan'])  ->name('generate.from.loan');
+        // ── Lectura ──────────────────────────────────────────────────────────
+        Route::middleware('can:actas.view')->group(function () {
+            Route::get('/',                              [\App\Http\Controllers\Acta\ActaCrudController::class, 'index'])->name('index');
+            Route::get('/{acta}',                        [\App\Http\Controllers\Acta\ActaCrudController::class, 'show']) ->name('show');
+            Route::get('/{acta}/pdf',                    [ActaController::class, 'downloadPdf'])     ->name('pdf');
+            Route::get('/{acta}/preview',                [ActaController::class, 'previewPdf'])      ->name('preview');
+            Route::get('/{acta}/excel/draft',            [ActaController::class, 'downloadExcelDraft'])->name('excel.draft.download');
+            Route::get('/{acta}/excel/final',            [ActaController::class, 'downloadExcelFinal'])->name('excel.final.download');
+            Route::get('/{acta}/pdf/plantilla',          [ActaController::class, 'previewTemplatePdf'])->name('pdf.plantilla.preview');
+            Route::get('/{acta}/pdf/plantilla/download', [ActaController::class, 'downloadTemplatePdf'])->name('pdf.plantilla.download');
+        });
+
+        // ── Edición / generación / firma ─────────────────────────────────────
+        Route::middleware('can:actas.manage')->group(function () {
+            // Excel (plantilla configurable) — rutas específicas ANTES que las genéricas
+            Route::post('/{acta}/excel/draft/save-from-url', [\App\Http\Controllers\Acta\ActaOnlyOfficeController::class, 'saveDraftFromUrl'])  ->name('excel.draft.save-from-url');
+            Route::post('/{acta}/excel/draft/upload',        [ActaController::class, 'uploadDraftFile'])   ->name('excel.draft.upload');
+            Route::post('/{acta}/excel/draft',               [ActaController::class, 'generateExcelDraft'])->name('excel.draft.generate');
+            Route::get('/{acta}/excel/editor',               [ActaController::class, 'editExcelDraft'])    ->name('excel.draft.edit');
+            Route::post('/{acta}/excel/editor',              [ActaController::class, 'updateExcelDraftInline'])->name('excel.draft.update');
+            Route::get('/{acta}/excel/onlyoffice',           [\App\Http\Controllers\Acta\ActaOnlyOfficeController::class, 'onlyOfficeEditor'])  ->name('excel.onlyoffice');
+            Route::post('/{acta}/excel/final',               [ActaController::class, 'uploadExcelFinal'])  ->name('excel.final.upload');
+            Route::post('/{acta}/fields',                    [\App\Http\Controllers\Acta\ActaCrudController::class, 'updateWebFields'])->name('fields.update');
+            Route::post('/{acta}/pdf/final',                 [ActaController::class, 'generatePdfFinal'])  ->name('pdf.final.generate'); // legacy alias
+            Route::post('/{acta}/pdf/desde-plantilla',       [ActaController::class, 'generatePdfFromTemplate'])->name('pdf.desde-plantilla');
+            Route::post('/{acta}/send',                      [ActaController::class, 'send'])              ->name('send');
+            Route::post('/{acta}/sign',                      [\App\Http\Controllers\Acta\ActaSignController::class, 'signInternal'])      ->name('sign.internal');
+            Route::patch('/{acta}/void',                     [\App\Http\Controllers\Acta\ActaCrudController::class, 'void'])->name('void');
+            Route::post('/generate/{assignment}',            [\App\Http\Controllers\Acta\ActaCrudController::class, 'generate'])->name('generate');
+            Route::post('/generate-from-loan/{loan}',        [\App\Http\Controllers\Acta\ActaCrudController::class, 'generateFromLoan'])->name('generate.from.loan');
+        });
     });
     Route::prefix('ai')->name('ai.')->middleware('auth')->group(function () {
         Route::get('/hub',                                 [AxiController::class, 'hub'])                ->name('hub');
@@ -772,15 +839,19 @@ Route::middleware(['auth', 'require.consent', 'require.2fa', 'check.password'])-
     | TIPOS TI — alias tech.types.* (siempre categoría TI)
     |--------------------------------------------------------------------------
     */
+    // Sprint 1: closures reemplazadas por delegación directa al controlador con
+    // ->defaults('category', 'TI'). El controlador resuelve la categoría desde
+    // los defaults cuando no viene como segmento de URL.
     Route::prefix('tech/types')->name('tech.types.')->middleware('can:tech.types.view')->group(function () {
 
-        Route::get('/', function () {
-            return app(\App\Http\Controllers\AssetTypeController::class)->index('TI');
-        })->name('index');
+        Route::get('/', [AssetTypeController::class, 'index'])
+            ->defaults('category', 'TI')
+            ->name('index');
 
-        Route::get('/create', function () {
-            return app(\App\Http\Controllers\AssetTypeController::class)->create('TI');
-        })->name('create')->middleware('can:tech.types.create');
+        Route::get('/create', [AssetTypeController::class, 'create'])
+            ->defaults('category', 'TI')
+            ->name('create')
+            ->middleware('can:tech.types.create');
 
         Route::get('/{assetType}/edit', [AssetTypeController::class, 'edit'])
             ->name('edit')->middleware('can:tech.types.edit');

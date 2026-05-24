@@ -2,46 +2,48 @@
 
 @section('title', 'Detalle de Asignación')
 
+@section('css')
+@include('partials._corp-styles')
+@stop
+
 @section('content_header')
-    <div class="d-flex justify-content-between align-items-center">
-        <h1 class="m-0">
-            <i class="fas fa-clipboard-list text-primary mr-2"></i>
-            Asignación #{{ $assignment->id }}
-        </h1>
-        <div>
-            {{-- Acceso directo al expediente del colaborador --}}
-            @if($assignment->collaborator)
-                <a href="{{ route('tech.expediente.show', $assignment->collaborator) }}"
-                   class="btn btn-sm btn-primary mr-1">
-                    <i class="fas fa-folder-open mr-1"></i> Expediente TI
-                </a>
-            @endif
-            @can('tech.assets.assign')
-                @if($assignment->status === 'activa')
-                    {{-- Solo Acta TI — módulo Tecnología --}}
-                    @if(!empty($actaTi))
-                        <a href="{{ route('actas.show', $actaTi) }}" class="btn btn-sm btn-info mr-1">
-                            <i class="fas fa-file-signature mr-1"></i> Ver Acta TI
-                        </a>
-                    @else
-                        <form method="POST" action="{{ route('actas.generate', $assignment) }}" class="d-inline">
-                            @csrf
-                            <input type="hidden" name="category" value="TI">
-                            <button type="submit" class="btn btn-sm btn-info mr-1">
-                                <i class="fas fa-file-signature mr-1"></i> Generar Acta TI
-                            </button>
-                        </form>
-                    @endif
-                    <a href="{{ route('tech.assignments.return', $assignment) }}" class="btn btn-warning mr-1">
-                        <i class="fas fa-undo mr-1"></i> Registrar Devolución
-                    </a>
-                @endif
-            @endcan
-            <a href="{{ route('tech.assignments.index') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left mr-1"></i> Volver
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <ul class="corp-breadcrumb">
+        <li><a href="{{ route('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ route('tech.assignments.index') }}">Asignaciones TI</a></li>
+        <li class="active">Asignación #{{ $assignment->id }}</li>
+    </ul>
+    <div class="d-flex" style="gap:6px;">
+        @if($assignment->collaborator)
+        <a href="{{ route('tech.expediente.show', $assignment->collaborator) }}" class="btn-corp btn-corp-outline btn-corp-sm">
+            <i class="fas fa-folder-open"></i> Expediente TI
+        </a>
+        @endif
+        @can('tech.assets.assign')
+        @if($assignment->status === 'activa')
+            @if(!empty($actaTi))
+            <a href="{{ route('actas.show', $actaTi) }}" class="btn-corp btn-corp-outline btn-corp-sm">
+                <i class="fas fa-file-signature"></i> Ver Acta TI
             </a>
-        </div>
+            @else
+            <form method="POST" action="{{ route('actas.generate', $assignment) }}" class="d-inline">
+                @csrf
+                <input type="hidden" name="category" value="TI">
+                <button type="submit" class="btn-corp btn-corp-outline btn-corp-sm">
+                    <i class="fas fa-file-signature"></i> Generar Acta TI
+                </button>
+            </form>
+            @endif
+            <a href="{{ route('tech.assignments.return', $assignment) }}" class="btn-corp btn-corp-sm" style="background:#d97706;color:#fff;">
+                <i class="fas fa-undo"></i> Registrar Devolución
+            </a>
+        @endif
+        @endcan
+        <a href="{{ route('tech.assignments.index') }}" class="btn-corp btn-corp-outline btn-corp-sm">
+            <i class="fas fa-arrow-left"></i> Volver
+        </a>
     </div>
+</div>
 @stop
 
 @section('content')

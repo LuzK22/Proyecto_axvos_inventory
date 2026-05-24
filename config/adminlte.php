@@ -320,6 +320,7 @@ return [
     ['header' => 'TECNOLOGÍA', 'can' => 'tech.assets.view'],
 
     ['text' => 'Activos TI',        'icon' => 'fas fa-laptop',       'route' => 'tech.assets.hub',       'can' => 'tech.assets.view'],
+    ['text' => 'Licencias Software', 'icon' => 'fas fa-key',          'route' => 'tech.software-licenses.index', 'can' => 'tech.assets.view'],
     ['text' => 'Asignaciones TI',   'icon' => 'fas fa-user-check',   'route' => 'tech.assignments.hub',  'can' => 'tech.assets.assign'],
     ['text' => 'Préstamos TI',      'icon' => 'fas fa-handshake',    'route' => 'tech.loans.hub',        'can' => 'tech.assets.view'],
     ['text' => 'Bajas TI',          'icon' => 'fas fa-ban',          'route' => 'tech.disposals.hub',    'can' => 'tech.assets.disposal.view'],

@@ -14,6 +14,7 @@ class SanitizeInput
     private const SKIP_FIELDS = [
         'password', 'password_confirmation', 'current_password',
         '_token', 'two_factor_code', 'two_factor_recovery_code',
+        'signature_data',
     ];
 
     public function handle(Request $request, Closure $next): Response

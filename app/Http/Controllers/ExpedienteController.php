@@ -20,11 +20,20 @@ class ExpedienteController extends Controller
 
     public function showTi(Collaborator $collaborator)
     {
+        // Sprint 2 (IDOR fix): un usuario non-Admin no puede ver expedientes de
+        // colaboradores fuera de su sucursal.
+        $user = auth()->user();
+        abort_unless(
+            $user && ($user->hasRole('Admin') || $collaborator->branch_id === $user->branch_id),
+            403,
+            'No tienes permiso para ver este expediente.'
+        );
+
         $activeItems = AssignmentAsset::with([
                 'asset.type',
                 'asset.status',
                 'asset.branch',
-                'assignment',
+                'assignment.actas',
             ])
             ->whereNull('returned_at')
             ->whereHas('assignment', fn($q) =>
@@ -36,7 +45,7 @@ class ExpedienteController extends Controller
             ->get();
 
         // Línea de tiempo: todos los AssignmentAssets (activos + devueltos) para TI
-        $timeline = AssignmentAsset::with(['asset.type', 'assignment'])
+        $timeline = AssignmentAsset::with(['asset.type', 'assignment.actas'])
             ->whereHas('assignment', fn($q) =>
                 $q->where('collaborator_id', $collaborator->id)
                   ->where('asset_category', 'TI')

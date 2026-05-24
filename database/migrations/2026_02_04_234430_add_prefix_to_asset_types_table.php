@@ -15,13 +15,17 @@ return new class extends Migration
             }
         });
         
-        // Actualizar prefijos existentes
+        // Actualizar prefijos existentes — driver-aware (sqlite usa || en lugar de CONCAT).
+        $driver = DB::connection()->getDriverName();
+        $tiExpr   = $driver === 'sqlite' ? "'TI-' || UPPER(code)"   : "CONCAT('TI-', UPPER(code))";
+        $otroExpr = $driver === 'sqlite' ? "'OTRO-' || UPPER(code)" : "CONCAT('OTRO-', UPPER(code))";
+
         DB::table('asset_types')->where('category', 'TI')->update([
-            'prefix' => DB::raw("CONCAT('TI-', UPPER(code))")
+            'prefix' => DB::raw($tiExpr),
         ]);
-        
+
         DB::table('asset_types')->where('category', 'OTRO')->update([
-            'prefix' => DB::raw("CONCAT('OTRO-', UPPER(code))")
+            'prefix' => DB::raw($otroExpr),
         ]);
         
         // Hacer el campo no nullable después de poblarlo

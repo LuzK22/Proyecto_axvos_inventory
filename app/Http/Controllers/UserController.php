@@ -101,6 +101,9 @@ class UserController extends Controller
 
     public function update(UpdateUserRequest $request, User $user)
     {
+        // Sprint 2: UserPolicy bloquea escalada de privilegios.
+        $this->authorize('update', $user);
+
         $data = $request->validated();
         $rolAnterior = $user->roles->first()?->name ?? 'Sin rol';
 
@@ -179,6 +182,9 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
+        // Sprint 2: UserPolicy impide auto-borrado y bloquea borrar a iguales/superiores.
+        $this->authorize('delete', $user);
+
         if ($user->id === auth()->id()) {
             return back()->withErrors(['No puedes eliminar tu propia cuenta.']);
         }

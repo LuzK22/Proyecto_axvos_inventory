@@ -323,6 +323,49 @@
             </div>
         </div>
 
+        {{-- Licencias de Software asignadas --}}
+        <div class="card shadow-sm">
+            <div class="card-header py-2" style="border-left:4px solid #7c3aed;">
+                <h6 class="mb-0 font-weight-bold">
+                    <i class="fas fa-key mr-1" style="color:#7c3aed;"></i> Licencias de Software Asignadas
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                @if($assignedLicenses->isEmpty())
+                    <p class="text-muted small p-3 mb-0">
+                        <i class="fas fa-info-circle mr-1"></i> No hay licencias de software asignadas a este equipo.
+                    </p>
+                @else
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="thead-light">
+                            <tr>
+                                <th class="pl-3">Software</th>
+                                <th>Fabricante</th>
+                                <th>Fecha Asignación</th>
+                                <th class="text-right pr-3">Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($assignedLicenses as $seat)
+                                <tr>
+                                    <td class="pl-3 font-weight-bold">
+                                        <i class="fas fa-key text-muted mr-1"></i> {{ $seat->softwareLicense->name }}
+                                    </td>
+                                    <td>{{ $seat->softwareLicense->manufacturer ?? 'N/A' }}</td>
+                                    <td>{{ $seat->assigned_at ? $seat->assigned_at->format('d/m/Y H:i') : 'N/A' }}</td>
+                                    <td class="text-right pr-3">
+                                        <a href="{{ route('tech.software-licenses.show', $seat->softwareLicense->id) }}" class="btn btn-xs btn-outline-primary">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
+        </div>
+
         {{-- Cambiar estado (transiciones) --}}
         @if(!$asset->isRetired())
             <div class="card shadow-sm">

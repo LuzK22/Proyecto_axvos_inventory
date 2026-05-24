@@ -55,11 +55,15 @@ class ImportController extends Controller
     {
         $data = $request->validate([
             'entity_type' => ['required', 'in:' . implode(',', array_keys($this->entityOptions()))],
-            'file' => ['required', 'file', 'mimes:xlsx', 'max:20480'],
+            // Hardening: tipos restringidos + tamano max 10 MB. Se almacena con nombre
+            // aleatorio en disco 'local' (fuera de public) para evitar path traversal.
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240'],
         ]);
 
         $file = $request->file('file');
-        $path = $file->store('imports');
+        // store() en disco 'local' asigna un nombre aleatorio (hash). Nunca usamos
+        // el nombre original del usuario al pasarlo a PhpSpreadsheet.
+        $path = $file->store('imports', 'local');
 
         $job = ImportJob::create([
             'user_id' => $request->user()->id,

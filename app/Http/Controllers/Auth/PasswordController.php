@@ -25,6 +25,8 @@ class PasswordController extends Controller
             'password_changed_at' => now(),
         ]);
 
+        \Illuminate\Support\Facades\Auth::logoutOtherDevices($validated['password']);
+
         return back()->with('status', 'password-updated');
     }
 }
